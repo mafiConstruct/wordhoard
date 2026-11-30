@@ -166,6 +166,7 @@
     if (!A || !B) return null;
     // same bar the garden shows: only grown stems intertwine
     if (A.stage < 2 || B.stage < 2) { say(state, 'graft needs two grown words (bigger stems); keep tending these.'); return null; }
+    if (A.grafted || B.grafted) { say(state, 'a born word will not take a second graft; let it bloom.'); return null; }
     const w = blend(A.word, B.word);
     state.beds[bedA] = null; state.beds[bedB] = null;
     state.pouch.push(w);
