@@ -209,6 +209,7 @@
     for (const q of state.beds) if (q) dup[q.word] = (dup[q.word] || 0) + 1;
     const tag = (p, i) => '«' + p.word + '»' + (dup[p.word] > 1 ? ' (bed ' + (i + 1) + ')' : '');
 
+    let frostHurt = false; // a word with no shelter took frost damage tonight
     for (let i = 0; i < BEDS; i++) {
       const p = state.beds[i];
       if (!p) continue;
@@ -233,7 +234,7 @@
         const th = plantTheme(p, state);
         const base = Math.max(0, frost - p.traits.hardiness);
         const dmg = frostDamage(state, p);
-        if (dmg > 0) { p.health -= dmg; say(state, 'the frost hit ' + tag(p, i) + ' (−' + dmg + ')' + (p.wetAtDusk ? ' — wet, it froze harder.' : '.')); if (p.health > 0) { p.scarred = true; state.scarred[p.word] = true; } else frostTookIt = true; }
+        if (dmg > 0) { frostHurt = true; p.health -= dmg; say(state, 'the frost hit ' + tag(p, i) + ' (−' + dmg + ')' + (p.wetAtDusk ? ' — wet, it froze harder.' : '.')); if (p.health > 0) { p.scarred = true; state.scarred[p.word] = true; } else frostTookIt = true; }
         else if (th === 'night' && base > 0) say(state, tag(p, i) + ' is at home in the frost.');
       }
       // death
@@ -252,6 +253,9 @@
       p.lit = false; p.sheltered = false;
       delete p.wetAtDusk;
     }
+
+    // one hint per night, said after the damage lines, only if an unsheltered word was hurt
+    if (frostHurt) say(state, 'A shelter would have turned it away.');
 
     // blooming at dawn
     for (let i = 0; i < BEDS; i++) {
