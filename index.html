@@ -315,6 +315,80 @@ body { align-items: flex-start; }
   #guia { position:static; order:1; height:9em; overflow-y:scroll; margin-top:8px; border-bottom:1px dotted var(--dim); }
   #camas { order:2; }
 }
+
+/* === DEV-2 pase A-F === */
+:root { --dim: #86b58a; }
+button, .overlay input { min-height: 44px; }
+#acciones button { min-width: 44px; padding: 8px 14px; }
+#bolsa .semilla { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; margin: 3px 6px 3px 0; font-size: 14px; }
+.reglas summary { padding: 14px 8px; min-height: 44px; }
+.cama .vacia { color: #6f9a72; }
+.cama .estado { color: #9cc8a0; font-size: 13px; }
+.cama .aviso-helada, .cama .aviso-sed { font-size: 12px; }
+#pista { color: #9cc8a0; font-size: 13px; }
+#registro { font-size: 13px; }
+header .datos { color: #9cc8a0; font-size: 14px; }
+header .datos b { color: var(--bright); }
+.caja h3 { color: #9cc8a0; font-size: 13px; }
+/* F: bigger beds and plants */
+.cama { min-height: 210px; }
+#camas { grid-auto-rows: minmax(220px, auto); }
+.cama .planta { width: min(165px, 96%); height: 140px; }
+.cama .palabra { font-size: 16px; }
+@media (max-width: 760px) { .cama { min-height: 170px; } #camas { grid-auto-rows: minmax(180px, auto); } .cama .planta { height: 112px; } .cama .palabra { font-size: 14px; } }
+/* C: words in glass */
+.cama .palabra { background: rgba(168,230,163,.09); border: 1px solid rgba(215,255,210,.22); border-radius: 8px; padding: 4px 12px; color: var(--bright);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); margin-bottom: 4px; }
+.cama .palabra.eco-word { color: #f0d890; }
+.cama .palabra.marchita-word { color: #a9b3a4; }
+.cama .palabra.escribe { animation: escribir-cristal 1.4s steps(var(--n, 6), end) both; }
+@keyframes escribir-cristal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .cama .palabra.escribe { animation: none; } }
+/* D: opaque ending, one screen, no confetti */
+.overlay, #pantalla-final { background: #0a0f0a; }
+#pantalla-final .tarjeta { padding: 18px 24px; max-width: 640px; }
+#pantalla-final h2 { margin: 0 0 6px; }
+#pantalla-final .sub { margin-bottom: 8px; }
+#pantalla-final .poema { font-size: 16px; line-height: 1.65; margin: 4px 0 10px; }
+#pantalla-final #final-jardin { margin: 0 0 10px; gap: 6px 12px; }
+#pantalla-final #final-jardin .final-flor svg, #pantalla-final #final-jardin .final-marchita svg { width: 30px; height: 40px; }
+#pantalla-final .stats { font-size: 12px; line-height: 1.55; margin-bottom: 8px; color: #9cc8a0; }
+#pantalla-final .fila { margin-top: 8px; }
+/* A: illustrated title, big quiet begin */
+#ilustracion-inicio { display: block; margin: 0 auto 10px; width: min(230px, 70%); height: auto; cursor: pointer; }
+#pantalla-inicio .tarjeta { cursor: pointer; }
+#pantalla-inicio details, #pantalla-inicio input { cursor: auto; }
+#ilustracion-inicio .trazo { fill: none; stroke: #86b58a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#ilustracion-inicio .brote { stroke: #d7ffd2; stroke-dasharray: 120; stroke-dashoffset: 120; animation: crecer-brote 2.6s ease-out .8s forwards; }
+#ilustracion-inicio .luna { stroke: #e8c872; }
+@keyframes crecer-brote { to { stroke-dashoffset: 0; } }
+#pantalla-inicio .tarjeta { animation: entrar-inicio 1.8s ease-out both; }
+@keyframes entrar-inicio { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #pantalla-inicio .tarjeta { animation: none; } #ilustracion-inicio .brote { animation: none; stroke-dashoffset: 0; } }
+#fila-inicio { flex-direction: column-reverse; gap: 14px; }
+#comenzar { width: 100%; max-width: 320px; min-height: 60px; font-size: 20px; letter-spacing: .4em; text-indent: .4em; border-color: var(--bright); color: var(--bright); background: #12201a; }
+#comenzar:hover:not(:disabled), #comenzar:focus-visible { background: #1b2f24; border-color: #fff; color: #fff; }
+.overlay .nota-inicio { color: #9cc8a0; font-size: 12px; margin-top: 10px; letter-spacing: .1em; }
+/* B: rules as icon cards */
+.pasos { gap: 12px; margin: 12px 0 8px; }
+.paso { min-height: 130px; padding: 12px 8px; font-size: 14px; color: #b9dcbc; line-height: 1.35; text-align: center; }
+.paso svg { width: 52px; height: 52px; fill: none; stroke: #d7ffd2; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.paso b { font-size: 14px; }
+@media (max-width: 480px) { .pasos { flex-direction: column; } .paso { max-width: none; min-height: 0; flex-direction: row; justify-content: flex-start; gap: 14px; text-align: left; } .paso b { min-width: 70px; } }
+/* log above the fold at 1280x800 */
+@media (min-width: 761px) {
+  #cielo { height: 56px; margin-bottom: 8px; }
+  #cielo .luna-cielo { width: 32px; height: 32px; top: 8px; }
+  .cama { min-height: 190px; }
+  #camas { grid-auto-rows: minmax(196px, auto); }
+  .cama .planta { height: 120px; }
+  #registro { height: 96px; }
+  #guia { max-height: 7.5em; overflow-y: auto; }
+}
+/* E: mode change cue */
+button.modo-auto { animation: cue-modo 1.5s ease-out; }
+@keyframes cue-modo { from { box-shadow: 0 0 0 4px #e8c872aa; } to { box-shadow: 0 0 0 4px #e8c87200; } }
+@media (prefers-reduced-motion: reduce) { button.modo-auto { animation: none; } }
 </style>
 </head>
 <body>
@@ -364,6 +438,11 @@ body { align-items: flex-start; }
 
 <div class="overlay" id="pantalla-inicio" role="dialog" aria-modal="true" aria-labelledby="intro-titulo">
   <div class="tarjeta">
+    <svg id="ilustracion-inicio" viewBox="0 0 300 150" role="img" aria-label="a small glasshouse under the moon, one sprout inside">
+      <path class="trazo" d="M40 130h220M60 130V80q0-34 90-34t90 34v50M60 80h180M150 46v84M105 58v72M195 58v72"/>
+      <path class="trazo brote" d="M150 130V104M150 112c-12 0-18-8-18-16 12 0 18 6 18 16zM150 106c10 0 15-7 15-14-10 0-15 5-15 14z"/>
+      <path class="trazo luna" d="M246 30a14 14 0 1 0 12 22 11 11 0 0 1-12-22z"/>
+    </svg>
     <h1 id="intro-titulo">WORDHOARD</h1>
     <div class="sub">a greenhouse of words</div>
     <p class="intro">
@@ -372,10 +451,15 @@ body { align-items: flex-start; }
       Tend them: they are the only thing that grows here.
     </p>
     <div id="muestra-inicio" aria-hidden="true"></div>
+    <div class="fila" id="fila-inicio">
+      <input id="entrada-siembra" placeholder="seed code (optional)">
+      <button id="comenzar">begin</button>
+    </div>
+    <div class="nota-inicio">press space or tap anywhere on the title to begin</div>
     <div class="pasos" aria-label="how to play">
-      <div class="paso"><svg viewBox="0 0 40 40" width="44" height="44" aria-hidden="true"><ellipse cx="20" cy="33" rx="13" ry="4" fill="#2a3f2a"/><path d="M20 32V18" stroke="#a8e6a3" stroke-width="2.5" stroke-linecap="round"/><path d="M20 22c-7 0-9-5-9-9 6 0 9 3 9 9z" fill="#a8e6a3"/><path d="M20 19c6 0 8-4 8-8-5 0-8 3-8 8z" fill="#d7ffd2"/></svg><b>PLANT</b><span>click a glowing bed</span></div>
-      <div class="paso"><svg viewBox="0 0 40 40" width="44" height="44" aria-hidden="true"><path d="M10 14h14l-2 14H12z" fill="#8ac6d1"/><path d="M24 17l8-4" stroke="#8ac6d1" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="24" r="1.8" fill="#8ac6d1"/><circle cx="27" cy="30" r="1.8" fill="#8ac6d1"/><circle cx="33" cy="32" r="1.8" fill="#8ac6d1"/></svg><b>TEND</b><span>water, light, shelter from frost</span></div>
-      <div class="paso"><svg viewBox="0 0 40 40" width="44" height="44" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="#e8c872" stroke-width="2.5"/><path d="M20 28V16M20 16c-4 0-6-3-6-6 4 0 6 2 6 6zM20 16c4 0 6-3 6-6-4 0-6 2-6 6z" fill="#e8c872" stroke="#e8c872" stroke-width="1.5"/></svg><b>BLOOM</b><span>14 nights, then your poem</span></div>
+      <div class="paso"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42V24"/><path d="M24 28c-8 0-11-6-11-11 7 0 11 4 11 11z"/><path d="M24 24c6 0 9-4 9-9-6 0-9 3-9 9z"/><path d="M12 42h24"/></svg><b>PLANT</b><span>tap a glowing bed.</span></div>
+      <div class="paso"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7c8 10 13 17 13 24a13 13 0 0 1-26 0c0-7 5-14 13-24z"/></svg><b>TEND</b><span>water, light, shelter from frost.</span></div>
+      <div class="paso"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26"/><path d="M24 26c-9-1-12-9-6-12 3-1 5 1 6 4 1-3 3-5 6-4 6 3 3 11-6 12z"/><path d="M24 36c-5 0-8-3-8-6"/></svg><b>BLOOM</b><span>14 nights, then your poem.</span></div>
     </div>
     <details class="reglas"><summary>all the rules</summary>
     <div class="como">
@@ -388,10 +472,7 @@ body { align-items: flex-start; }
       grows a word that never existed · whatever blooms stays in the thaw poem
     </div>
     </details>
-    <div class="fila">
-      <input id="entrada-siembra" placeholder="seed code (optional)">
-      <button id="comenzar">begin</button>
-    </div>
+    
   </div>
 </div>
 
@@ -1099,6 +1180,8 @@ body { align-items: flex-start; }
       msg = 'frost tonight (force ' + g.forecast + '), but every word out there can take it — no shelter needed.';
     } else if (modo === 'plantar' && g.pouch.length && g.beds.some(b => !b) && !g.beds.some((b, idx) => !b && !camaCongelada(idx))) {
       msg = 'the open beds lie frozen from the frost — they thaw in a night or two. tend what grows, or end the night →';
+    } else if (modo === 'plantar' && semillaElegida && g.pouch.includes(semillaElegida) && g.beds.some((b, idx) => !b && !camaCongelada(idx)) && !muyTarde(semillaElegida) && !(g.forecast > 0 && needsShelter.length)) {
+      msg = 'click a glowing bed to plant «' + semillaElegida + '» — or tend what is already growing.';
     } else if (unwatered.length) {
       const canGrowInTime = unwatered.filter(p => bloomEstimate(p.word, p).lit <= V.DAYS - g.day + 1);
       if (!canGrowInTime.length) msg = 'the dry words cannot bloom before the thaw, even with water and light. Water keeps them alive; it will not add a bloom. Tend them or end the night →';
@@ -1259,6 +1342,19 @@ body { align-items: flex-start; }
     if (gotaReciente !== null) { soltarGota(gotaReciente); gotaReciente = null; }
     if (lamparaReciente !== null) { soltarLampara(lamparaReciente); lamparaReciente = null; }
     if (notice) $('guia').textContent = notice;
+    else seguirGuia();
+  }
+
+  // the active mode follows the guide: when it says "press water", water is armed
+  function seguirGuia() {
+    if (g.over || g.actions <= 0) return;
+    const m = /press (plant|water|shelter),/.exec($('guia').textContent);
+    const to = m && ({ plant: 'plantar', water: 'regar', shelter: 'abrigar' })[m[1]];
+    if (!to || to === modo) return;
+    modo = to; injertoSel = [];
+    render();
+    const btn = document.querySelector('#acciones button[data-modo="' + to + '"]');
+    if (btn) { btn.classList.add('modo-auto'); btn.addEventListener('animationend', () => btn.classList.remove('modo-auto'), { once: true }); }
   }
 
   // water you can see: a drop falls on the bed you just watered
@@ -1310,6 +1406,8 @@ body { align-items: flex-start; }
       if (w && !g.beds[i] && g.log.slice(logMark).some(l => l.includes('«' + w + '»') && l.includes('went dark'))) witherEchoes[i] = w;
     });
     modo = 'plantar'; injertoSel = []; render();
+    seguirGuia();
+    explicarOscuro();
     marcarPasoNoche();
     // a bloom is the night's payoff: a golden ring bursts where the flower
     // opened, timed to land as the garden comes back from the dark
@@ -1330,6 +1428,17 @@ body { align-items: flex-start; }
       soltarMerma(i, delta, helada);
     });
   };
+
+  // first time a word goes dark, say what it means (once per browser)
+  let oscuroExplicado = false;
+  function explicarOscuro() {
+    if (!Object.keys(witherEchoes).length) return;
+    try { if (localStorage.getItem('wh-oscuro')) oscuroExplicado = true; } catch (_) {}
+    if (oscuroExplicado) return;
+    oscuroExplicado = true;
+    try { localStorage.setItem('wh-oscuro', '1'); } catch (_) {}
+    $('guia').textContent = 'went dark means the word died, from frost or thirst. its bed is empty now. ' + $('guia').textContent;
+  }
 
   // the toll you can see: "−2" lifts off the bed the night just wounded
   function soltarMerma(i, delta, helada) {
@@ -1388,6 +1497,19 @@ body { align-items: flex-start; }
     });
   })();
   $('comenzar').onclick = () => empezar($('entrada-siembra').value);
+  $('pantalla-inicio').addEventListener('click', e => {
+    if (e.target.closest('input, button, summary, details, a')) return;
+    empezar($('entrada-siembra').value);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    if ($('pantalla-inicio').classList.contains('escondido')) return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A') return;
+    e.preventDefault();
+    empezar($('entrada-siembra').value);
+  });
+  try { const qs = new URLSearchParams(location.search).get('seed'); if (qs) $('entrada-siembra').value = qs; } catch (_) {}
   $('entrada-siembra').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); empezar($('entrada-siembra').value); } });
   // the poem is the payoff of the run; let the player take it with them
   $('copiar-poema').onclick = async () => {
@@ -1470,6 +1592,18 @@ body { align-items: flex-start; }
     $('copiar-poema').focus({ preventScroll: true });
   }
 
+  const escrito = new Set();
+  new MutationObserver(() => {
+    if (!g) return;
+    document.querySelectorAll('#camas .cama.florece .palabra, #camas .palabra.eco-word').forEach(el => {
+      const k = g.day + '|' + el.textContent;
+      if (escrito.has(k)) return;
+      escrito.add(k);
+      el.style.setProperty('--n', Math.max(1, el.textContent.length));
+      el.classList.add('escribe');
+    });
+  }).observe($('camas'), { childList: true });
+
   if (location.hash.startsWith('#demo')) {
     const m = location.hash.match(/#demo-?(\d+)?/);
     const noches = m && m[1] ? parseInt(m[1], 10) : 0;
@@ -1494,4 +1628,4 @@ body { align-items: flex-start; }
 </script>
 </body>
 </html>
-<script defer src="https://static.itch.io/htmlgame.js" type="text/javascript"></script><script defer src="https://static.itch.io/htmlgame.js" type="text/javascript"></script><script defer src="https://static.itch.io/htmlgame.js" type="text/javascript"></script>
+<script defer src="https://static.itch.io/htmlgame.js" type="text/javascript"></script><script defer src="https://static.itch.io/htmlgame.js" type="text/javascript"></script><script defer src="https://static.itch.io/htmlgame.js" type="text/javascript"></script><script defer src="https://static.itch.io/htmlgame.js" type="text/javascript"></script>
