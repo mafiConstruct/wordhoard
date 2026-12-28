@@ -415,10 +415,13 @@ header .datos #codigo { white-space: nowrap; }
 #estante .poema-leido, #estante-final .poema-leido { border-left: 2px solid var(--line); margin: 2px 0 6px 10px; padding: 2px 0 2px 10px; font-size: 13px; line-height: 1.6; color: #cfe6cf; }
 #estante .poema-leido .verso, #estante-final .poema-leido .verso { margin-bottom: 2px; }
 #estante .poema-leido .verso-helada, #estante-final .poema-leido .verso-helada { color: var(--amber); }
-#estante .poema-leido .vuelve, #estante-final .poema-leido .vuelve { color: #86b58a; font-size: 11px; }
+#estante .kept-before, #estante-final .kept-before { font-size: 11px; color: #86b58a; margin: 0 0 4px; }
 #pantalla-inicio .tarjeta { cursor: pointer; }
 #saludo-estante { margin: 10px 0 0; font-size: 12px; letter-spacing: .04em; color: #86b58a; }
 #saludo-estante[hidden] { display: none !important; }
+#continuar { display: block; width: 100%; max-width: 320px; min-height: 46px; margin: 26px auto 14px; font-size: 13px; letter-spacing: .12em; border-color: var(--bright); color: var(--bright); background: #12201a; }
+#continuar:hover:not(:disabled), #continuar:focus-visible { background: #1b2f24; border-color: #fff; color: #fff; }
+#continuar[hidden] { display: none !important; }
 #pantalla-inicio details, #pantalla-inicio input { cursor: auto; }
 #ilustracion-inicio .trazo { fill: none; stroke: #86b58a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #ilustracion-inicio .brote { stroke: #d7ffd2; stroke-dasharray: 120; stroke-dashoffset: 120; animation: crecer-brote 2.6s ease-out .8s forwards; }
@@ -520,6 +523,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     </p>
     <div id="muestra-inicio" aria-hidden="true"></div>
     <p id="saludo-estante" class="saludo-estante" hidden></p>
+    <button id="continuar" class="continuar" hidden></button>
     <div class="fila" id="fila-inicio">
       <input id="entrada-siembra" placeholder="seed code (optional)">
       <button id="comenzar">begin</button>
@@ -861,6 +865,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
 
   function empezar(codigo) {
     g = V.newGame(codigo);
+    // a new run replaces the one in progress, it never stacks on it
+    corrida = { code: g.code, actions: [] };
+    guardarCorrida();
     modo = 'plantar'; semillaElegida = g.pouch[0] || null; injertoSel = []; inspectedPlant = null; bloomEchoes = {}; witherEchoes = {}; graftEchoes = {};
     if (semillaElegida) pista(semillaElegida); // the card should name the selected seed from the start
     logPrevio = 0;
@@ -1442,6 +1449,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     if (!born) { injertoSel = []; render(); return; }
     graftEchoes[injertoSel[0]] = { a: pa, b: pb, w: born };
     graftEchoes[injertoSel[1]] = { a: pa, b: pb, w: born };
+    if (corrida) { corrida.actions.push(['g', injertoSel[0], injertoSel[1]]); guardarCorrida(); }
     injertoSel = [];
     // hand the newborn to the player: already selected, plant mode armed
     semillaElegida = born; modo = 'plantar'; pista(born);
@@ -1455,6 +1463,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   function actualizarDeshacer() { const b = $('deshacer'); if (b) b.classList.toggle('escondido', !undoSnap || g.over); }
   function deshacerAccion() {
     if (!undoSnap) return;
+    if (corrida && corrida.actions.length && corrida.actions[corrida.actions.length - 1][0] !== 'n') {
+      corrida.actions.pop();
+      guardarCorrida();
+    }
     g = undoSnap; undoSnap = null;
     modo = 'plantar'; injertoSel = []; semillaElegida = g.pouch[0] || null;
     render();
@@ -1476,7 +1488,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       if (g.pouch.includes(semillaElegida) && g.actions > 0) {
         if (camaCongelada(i)) notice = 'this bed lies frozen from the frost — it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') + '; nothing takes root in it yet. no action spent.';
         else {
-          V.plantAt(g, i, semillaElegida); semillaElegida = g.pouch[0] || null; gastada = true;
+          const sembrada = semillaElegida;
+          V.plantAt(g, i, sembrada); semillaElegida = g.pouch[0] || null; gastada = true;
+          if (corrida) corrida.actions.push(['p', i, sembrada]);
           delete bloomEchoes[i]; delete witherEchoes[i]; delete graftEchoes[i]; // a fresh planting retires the echo
           if (semillaElegida) pista(semillaElegida); // keep the card on the selected seed
           // the pouch is generous and the night is not: say it before the loss, not after
@@ -1492,6 +1506,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
           const row = Math.floor(i / 3);
           const salpicados = [i - 1, i + 1].filter(n => n >= 0 && n < V.BEDS && Math.floor(n / 3) === row && g.beds[n] && g.beds[n].water < 1);
           V.water(g, i); gotaReciente = i; gastada = true;
+          if (corrida) corrida.actions.push(['w', i]);
           // name the splash, so its cost and its gift are both learned
           if (salpicados.length) {
             const nombres = salpicados.map(n => g.beds[n].word);
@@ -1508,6 +1523,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         const helps = rowBeds.some(q => q && !q.lit && V.plantTheme(q, g) !== 'night');
         if (helps) {
           V.light(g, i); lamparaReciente = i; gastada = true;
+          if (corrida) corrida.actions.push(['l', i]);
           // say what the lamp actually bought, so a wasted lamp teaches
           const gains = rowBeds.filter(q => q && q.lit && q.water > 0 && V.plantTheme(q, g) !== 'night');
           const fed = gains.filter(q => V.plantTheme(q, g) === 'flame');
@@ -1523,11 +1539,11 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       }
     } else if (modo === 'abrigar') {
       if (p && g.actions > 0) {
-        if (!p.sheltered && V.frostDamage(g, p) > 0) { V.shelter(g, i); gastada = true; }
+        if (!p.sheltered && V.frostDamage(g, p) > 0) { V.shelter(g, i); gastada = true; if (corrida) corrida.actions.push(['a', i]); }
         else notice = 'this word is already safe from tonight\'s frost — no action spent.';
       }
     } else if (modo === 'podar') {
-      if (p && g.actions > 0) { V.prune(g, i); gastada = true; }
+      if (p && g.actions > 0) { V.prune(g, i); gastada = true; if (corrida) corrida.actions.push(['c', i]); }
     } else if (modo === 'injertar') {
       if (!p || p.stage < 2) { injertoSel = []; }
       else if (injertoSel.includes(i)) { injertoSel = injertoSel.filter(x => x !== i); }
@@ -1544,7 +1560,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     // a click that spent nothing still teaches: the tapped word opens its card,
     // so "click a planted word to inspect it" is true in every armed mode
     if (p && !gastada && modo !== 'injertar') pista(p.word, p);
-    if (gastada) undoSnap = antes;
+    if (gastada) { undoSnap = antes; guardarCorrida(); }
     actualizarDeshacer();
     if (notice) $('guia').textContent = notice;
     else seguirGuia();
@@ -1606,6 +1622,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const saludAntes = g.beds.map(p => p && p.health);
     const logMark = g.log.length;
     V.endDay(g);
+    if (corrida) corrida.actions.push(['n']);
     bloomEchoes = {};
     witherEchoes = {};
     graftEchoes = {};
@@ -1613,6 +1630,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       if (w && !g.beds[i] && g.log.slice(logMark).some(l => l.includes('«' + w + '»') && l.includes('bloomed'))) bloomEchoes[i] = w;
       if (w && !g.beds[i] && g.log.slice(logMark).some(l => l.includes('«' + w + '»') && l.includes('went dark'))) witherEchoes[i] = w;
     });
+    // the run is written once the dawn echoes are known, so a reload brings
+    // back the same board, not one that forgot last night
+    if (corrida) { if (g.over) borrarCorrida(); else guardarCorrida(); }
     modo = 'plantar'; injertoSel = []; render();
     seguirGuia(true);
     explicarOscuro();
@@ -1705,6 +1725,29 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     });
   })();
   $('comenzar').onclick = () => empezar($('entrada-siembra').value);
+  const botonContinuar = $('continuar');
+  if (botonContinuar) {
+    botonContinuar.onclick = () => {
+      const c = leerCorrida();
+      if (!c) { pintarContinuar(); return; }
+      const g2 = reconstruir(c);
+      if (!g2 || g2.over) { borrarCorrida(); return; }
+      g = g2;
+      corrida = c;
+      modo = 'plantar'; semillaElegida = g.pouch[0] || null; injertoSel = []; inspectedPlant = null;
+      bloomEchoes = (c.echoes && c.echoes.b) || {};
+      witherEchoes = (c.echoes && c.echoes.w) || {};
+      graftEchoes = (c.echoes && c.echoes.g) || {};
+      logPrevio = 0;
+      $('pantalla-inicio').classList.add('escondido');
+      $('pantalla-final').classList.add('escondido');
+      $('app').inert = false;
+      $('app').classList.remove('escondido');
+      window.scrollTo(0, 0);
+      render(true);
+      $('guia').textContent = 'back where you left it: night ' + g.day + ' of ' + V.DAYS + '.';
+    };
+  }
   $('pantalla-inicio').addEventListener('click', e => {
     if (e.target.closest('input, button, summary, details, a')) return;
     empezar($('entrada-siembra').value);
@@ -1933,6 +1976,10 @@ function prepararLectura() {
 // its ending and the poem it printed, so a night can be read again
 const ESTANTE_KEY = 'wordhoard.thaws';
 let estanteAviso = '';
+// the run in progress: the seed and the actions in order. The engine is
+// deterministic, so replaying them rebuilds the same garden.
+const RUN_KEY = 'wordhoard.run';
+let corrida = null;
 const ESTANTE_MAX = 50;
 // the thaw is an ending again: the shelf folds into one line and the extra
 // controls wait behind more
@@ -1947,6 +1994,62 @@ function plegarEstante(abrir) {
   linea.setAttribute('aria-expanded', String(open));
   const marca = linea.querySelector('.estante-abrir');
   if (marca) marca.textContent = open ? 'close' : 'open';
+}
+
+function guardarCorrida() {
+  try {
+    if (!corrida || !corrida.actions || !corrida.actions.length) { localStorage.removeItem(RUN_KEY); pintarContinuar(); return; }
+    // the dawn echoes are part of the board the player saw: keep them too, so
+    // coming back shows the same beds, not a board that forgot last night
+    corrida.echoes = { b: bloomEchoes, w: witherEchoes, g: graftEchoes };
+    localStorage.setItem(RUN_KEY, JSON.stringify(corrida));
+  } catch (_) {}
+  pintarContinuar();
+}
+function leerCorrida() {
+  try {
+    const raw = localStorage.getItem(RUN_KEY);
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    if (!c || typeof c.code !== 'string' || !Array.isArray(c.actions)) return null;
+    if (!c.actions.length) return null;
+    return c;
+  } catch (_) { return null; }
+}
+function borrarCorrida() {
+  corrida = null;
+  try { localStorage.removeItem(RUN_KEY); } catch (_) {}
+  pintarContinuar();
+}
+// the nights walked so far: one per endDay in the action list
+function nocheDeCorrida(c) {
+  const noches = (c.actions || []).filter(a => a[0] === 'n').length;
+  return Math.min(noches + 1, V.DAYS);
+}
+function pintarContinuar() {
+  const b = document.getElementById('continuar');
+  if (!b) return;
+  const c = leerCorrida();
+  if (!c) { b.hidden = true; b.textContent = ''; return; }
+  b.hidden = false;
+  b.textContent = 'continue · night ' + nocheDeCorrida(c) + ' of ' + V.DAYS;
+}
+// replay the saved actions on a fresh game: the garden comes back exactly
+function reconstruir(c) {
+  const g2 = V.newGame(c.code);
+  for (const a of c.actions) {
+    if (!Array.isArray(a)) return null;
+    const kind = a[0];
+    if (kind === 'p') { if (!g2.beds[a[1]]) V.plantAt(g2, a[1], a[2]); }
+    else if (kind === 'w') { if (g2.beds[a[1]]) V.water(g2, a[1]); }
+    else if (kind === 'l') { if (g2.beds[a[1]]) V.light(g2, a[1]); }
+    else if (kind === 'a') { if (g2.beds[a[1]]) V.shelter(g2, a[1]); }
+    else if (kind === 'c') { if (g2.beds[a[1]]) V.prune(g2, a[1]); }
+    else if (kind === 'g') { if (g2.beds[a[1]] && g2.beds[a[2]]) V.graft(g2, a[1], a[2]); }
+    else if (kind === 'n') { if (!g2.over) V.endDay(g2); }
+    else return null;
+  }
+  return g2;
 }
 
 function estanteDisponible() {
@@ -2034,6 +2137,7 @@ function restaurarEstante(raw) {
   pintarEstante();
   pintarHistorialSemilla();
   pintarSaludoEstante();
+  pintarContinuar();
   return { ok: true, added, already, rejected };
 }
 
@@ -2080,15 +2184,15 @@ function vecesEnEstante(word, entries) {
   const needle = '«' + word + '»';
   return entries.filter(e => (e.lines || []).some(l => String(l).indexOf(needle) > -1)).length;
 }
-function versoConVueltas(line, e, entries) {
-  const partes = String(line).split(/(«[^»]+»)/g);
-  return partes.map(parte => {
-    const m = /^«([^»]+)»$/.exec(parte);
-    if (!m) return escapar(parte);
-    const veces = vecesEnEstante(m[1], entries);
-    if (veces < 2) return escapar(parte);
-    return escapar(parte) + '<span class="vuelve"> · ' + veces + (veces === 1 ? ' thaw' : ' thaws') + '</span>';
-  }).join('');
+function palabrasQueVuelven(e, entries) {
+  const out = [];
+  (e.lines || []).forEach(l => (String(l).match(/«[^»]+»/g) || []).forEach(tok => {
+    const word = tok.slice(1, -1);
+    if (out.some(v => v.word === word)) return;
+    const veces = vecesEnEstante(word, entries);
+    if (veces > 1) out.push({ word, veces });
+  }));
+  return out;
 }
 
 function pintarEstante() {
@@ -2124,8 +2228,18 @@ function pintarEstante() {
       clave.className = 'poema-clave';
       clave.textContent = 'seed ' + e.code + ' · ' + e.title + ' · ' + e.bloomed + (e.bloomed === 1 ? ' bloom' : ' blooms') + ' · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + (e.metric === 2 ? '' : ' · kept under the old count');
       const versos = document.createElement('div');
-      versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + escapar(e.themes[l]) + '</span>' : '') + versoConVueltas(l, e, entries) + '</div>').join('');
-      poem.append(clave, versos);
+      versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + escapar(e.themes[l]) + '</span>' : '') + escapar(l) + '</div>').join('');
+      // the words that come back are counted above the poem, never inside a
+      // verse: the poem stays exactly as it was written and read
+      const vueltas = palabrasQueVuelven(e, entries);
+      if (vueltas.length) {
+        const antes = document.createElement('div');
+        antes.className = 'kept-before';
+        antes.textContent = 'kept before: ' + vueltas.map(v => '«' + v.word + '» · ' + v.veces + ' thaws').join(', ');
+        poem.append(clave, antes, versos);
+      } else {
+        poem.append(clave, versos);
+      }
       b.onclick = () => {
         const open = poem.hidden;
         poem.hidden = !open;
@@ -2303,6 +2417,7 @@ function mostrarFinal() {
     }
     stats.append(document.createElement('br'), document.createTextNode('seed: ' + e.code));
     guardarDeshielo(e);
+    borrarCorrida();
     pintarEstante();
     $('pantalla-final').classList.remove('escondido');
     $('app').inert = true;
@@ -2346,6 +2461,8 @@ function mostrarFinal() {
   // the shelf is painted before the first night, from what this browser kept
   pintarEstante();
   pintarHistorialSemilla();
+  // a run left half-walked offers itself before the player starts over
+  pintarContinuar();
 })();
 </script>
 </body>
