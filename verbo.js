@@ -136,7 +136,7 @@
     }
     const t = traits(word);
     const vig = !!state.vigorous[word];
-    state.beds[bed] = { word, theme: themeOf(word, state), scarred: false, grafted: vig, parents: vig && state.parents[word] ? state.parents[word].slice() : null, stage: 0, progress: vig ? 2 : 0, water: 0, health: vig ? 5 : 4, age: 0, dry: 0, lit: false, sheltered: false, traits: t };
+    state.beds[bed] = { word, theme: themeOf(word, state), scarred: false, grafted: vig, parents: vig && state.parents[word] ? state.parents[word].slice() : null, stage: vig ? 2 : 0, progress: vig ? 2 : 0, water: 0, health: vig ? 5 : 4, age: 0, dry: 0, lit: false, sheltered: false, traits: t };
     state.pouch.splice(state.pouch.indexOf(word), 1);
     state.actions--;
     say(state, 'you planted «' + word + '».');
@@ -175,6 +175,8 @@
     state.grafts++;
     state.actions -= 2;
     say(state, 'you grafted «' + A.word + '» with «' + B.word + '»: «' + w + '» was born, a new and vigorous word.');
+    // the first born word teaches the line: a born word is a stem too
+    if (state.grafts === 1) say(state, 'A born word is a stem too: it will take another graft.');
     return w;
   }
 
