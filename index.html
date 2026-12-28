@@ -488,6 +488,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     <div id="final-jardin"></div>
     <div class="stats" id="final-stats"></div>
     <div class="fila">
+      <button id="leer-poema" class="escondido" aria-pressed="false">read the poem</button>
       <button id="copiar-poema">copy the poem</button>
       <button id="otra-siembra">another seed</button>
       <button id="repetir-siembra">replay this seed</button>
@@ -1685,7 +1686,56 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   $('otra-siembra').onclick = () => { $('pantalla-final').classList.add('escondido'); $('pantalla-inicio').classList.remove('escondido'); $('entrada-siembra').value = ''; $('entrada-siembra').focus(); };
   $('repetir-siembra').onclick = () => empezar(g.code);
 
-  function mostrarFinal() {
+  // the thaw, read aloud: the same verses, one breath apart, and a way to stop
+let lectura = null;
+function pararLectura() {
+  if (!lectura) return;
+  clearTimeout(lectura.timer);
+  try { window.speechSynthesis.cancel(); } catch (_) {}
+  lectura = null;
+  const b = document.getElementById('leer-poema');
+  if (b) { b.textContent = 'read the poem'; b.setAttribute('aria-pressed', 'false'); }
+}
+function leerPoema() {
+  const caja = document.getElementById('final-poema');
+  const boton = document.getElementById('leer-poema');
+  if (!caja || !boton) return;
+  if (lectura) { pararLectura(); return; }          // a second press stops it
+  const versos = [...caja.children].map(v => v.textContent.trim()).filter(Boolean);
+  if (!versos.length) return;
+  lectura = { i: 0, timer: null };
+  boton.textContent = 'stop reading';
+  boton.setAttribute('aria-pressed', 'true');
+  try { localStorage.setItem('wh-leer', '1'); } catch (_) {}
+  const siguiente = () => {
+    if (!lectura) return;
+    if (lectura.i >= versos.length) { pararLectura(); return; }
+    let u;
+    try { u = new SpeechSynthesisUtterance(versos[lectura.i]); } catch (_) { pararLectura(); return; }
+    u.rate = 0.92;
+    u.lang = document.documentElement.lang || 'en';
+    u.onend = () => { if (!lectura) return; lectura.i++; lectura.timer = setTimeout(siguiente, 520); };
+    u.onerror = () => { if (!lectura) return; lectura.i++; lectura.timer = setTimeout(siguiente, 200); };
+    try { window.speechSynthesis.speak(u); } catch (_) { pararLectura(); }
+  };
+  siguiente();
+}
+function prepararLectura() {
+  const boton = document.getElementById('leer-poema');
+  if (!boton) return;
+  const hayVoz = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+  boton.classList.toggle('escondido', !hayVoz);
+  boton.onclick = leerPoema;
+  ['otra-siembra', 'repetir-siembra'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.onclick = ((prev) => (ev) => { pararLectura(); if (prev) prev(ev); })(b.onclick);
+  });
+  if (!hayVoz) return;
+  let recuerda = false;
+  try { recuerda = localStorage.getItem('wh-leer') === '1'; } catch (_) {}
+  if (recuerda && !lectura) leerPoema();
+}
+function mostrarFinal() {
     const e = g.ending;
     $('final-titulo').textContent = e.title;
     const fs = $('final-sub');
@@ -1695,6 +1745,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     $('final-clave').textContent = e.bloomed ? 'the harvest, read aloud: every verse is a word that bloomed in your garden.' : 'nothing bloomed in fourteen nights; this is all the thaw can read.';
     $('final-poema').innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div>').join('');
     [...$('final-poema').children].forEach((v, i) => { v.style.animationDelay = (i * 0.65) + 's'; });
+    prepararLectura();
     // the thaw garden: what bloomed stands in flower, what winter keeps lies withered
     const jardin = $('final-jardin');
     jardin.innerHTML = '';

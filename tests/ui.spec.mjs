@@ -555,6 +555,51 @@ test('a word the frost takes keeps its withered stem on the bed that night', asy
   await expect(bed.locator('svg.planta.marchita')).toHaveCount(0);
 });
 
+test('the thaw reads the poem aloud, one breath between verses, and stops on command', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__dicho = [];
+    window.__cortes = 0;
+    window.__cola = [];
+    // speechSynthesis and its constructor are read-only on window: replace them outright
+    const falso = {
+      speak: (u) => { window.__dicho.push(u.text); window.__cola.push(u); }, // held until the test lets it end
+      cancel: () => { window.__cortes++; window.__cola = []; },
+    };
+    Object.defineProperty(window, 'speechSynthesis', { value: falso, configurable: true, writable: true });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: function (t) { this.text = t; }, configurable: true, writable: true });
+    window.__fin = () => { const u = window.__cola.shift(); if (u && u.onend) u.onend(); return window.__dicho.length; };
+
+  });
+  await beginWithSeed(page, 'lantern', false, 12); // day 12: bloom at 14, ending right after
+  const bed = page.locator('#camas .cama').first();
+  await bed.click(); // plant lantern
+  for (let n = 0; n < 3; n++) {
+    await page.click('[data-modo="regar"]');
+    await bed.click();
+    await page.click('[data-modo="luz"]');
+    await bed.click();
+    await page.click('#noche');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  const versos = (await page.locator('#final-poema .verso').allTextContents()).map(v => v.trim());
+  const boton = page.locator('#leer-poema');
+  await expect(boton).toBeVisible();
+  await expect(boton).toHaveAttribute('aria-pressed', 'false');
+  await boton.click();
+  await expect(boton).toHaveAttribute('aria-pressed', 'true');
+  await expect(boton).toHaveText('stop reading');
+  await expect.poll(async () => page.evaluate(() => window.__dicho.length)).toBe(1);
+  for (let i = 1; i < versos.length; i++) {
+    await page.evaluate(() => window.__fin());
+    await expect.poll(async () => page.evaluate(() => window.__dicho.length), { timeout: 3000 }).toBe(i + 1);
+  }
+  expect(await page.evaluate(() => window.__dicho)).toEqual(versos);
+  await boton.click();
+  await expect(boton).toHaveAttribute('aria-pressed', 'false');
+  await expect(boton).toHaveText('read the poem');
+  expect(await page.evaluate(() => window.__cortes)).toBeGreaterThan(0);
+});
+
 test('the thaw poem rises verse by verse', async ({ page }) => {
   await beginWithSeed(page, 'lantern', false, 12); // day 12: bloom at 14, ending right after
   const bed = page.locator('#camas > .cama').first();
