@@ -2007,7 +2007,8 @@ function restaurarEstante(raw) {
 }
 
 function vaciarEstante() {
-  if (!window.confirm('Empty the shelf? Every thaw kept in this browser is lost.')) return false;
+  // no confirm(): a browser dialog is blocked inside the itch frame, so the
+  // button asks by arming itself instead, and the second click does the work
   try { localStorage.removeItem(ESTANTE_KEY); } catch (_) {}
   pintarEstante();
   return true;
@@ -2073,7 +2074,22 @@ function pintarEstante() {
     lista.hidden = entries.length === 0;
     lista.classList.toggle('cortada', lista.scrollHeight > lista.clientHeight + 1);
     const vaciar = caja.querySelector('.estante-vaciar');
-    if (vaciar) { vaciar.hidden = entries.length === 0; vaciar.onclick = vaciarEstante; }
+    if (vaciar) {
+      vaciar.hidden = entries.length === 0;
+      vaciar.textContent = 'empty the shelf';
+      vaciar.onclick = () => {
+        if (vaciar.dataset.armado !== '1') {
+          vaciar.dataset.armado = '1';
+          vaciar.textContent = 'click again to empty';
+          clearTimeout(vaciar._t);
+          vaciar._t = setTimeout(() => { vaciar.dataset.armado = ''; vaciar.textContent = 'empty the shelf'; }, 4000);
+          return;
+        }
+        vaciar.dataset.armado = '';
+        vaciar.textContent = 'empty the shelf';
+        vaciarEstante();
+      };
+    }
     const copiar = caja.querySelector('.estante-copiar');
     const traer = caja.querySelector('.estante-traer');
     const pegar = caja.querySelector('.estante-pegar');
