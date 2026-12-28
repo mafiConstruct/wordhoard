@@ -675,6 +675,10 @@ test('watering next to a frost-threatened word warns that the damp deepens its b
   await begin(page, 'seed-2xk5l0'); // night 1: frost force 1; pouch starts with lantern, crow
   const beds = page.locator('#camas > .cama');
   await beds.nth(0).click(); // plant lantern in bed 1
+  // planting a threatened word arms shelter for it (the coach names the next
+  // move); re-arm plant and pick crow so the second click plants, not shelters
+  await page.click('button[data-modo="plantar"]');
+  await page.locator('#bolsa .semilla', { hasText: 'crow' }).click();
   await beds.nth(1).click(); // plant crow in bed 2
   await expect(beds.nth(0)).toHaveAttribute('aria-label', /frost threatens it tonight \(−2\)/);
   await page.click('button[data-modo="regar"]');
