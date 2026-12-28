@@ -1582,5 +1582,5 @@ test('a plant names its theme before it blooms, and the verse shows it', async (
     expect(ok, 'unexpected line tag: ' + t).toBe(true);
   }
   // and while actions remain, the verse still to be filled shows its budget
-  await expect(page.locator('#poema-en-curso .fantasma')).toContainText('next verse');
+  await expect(page.locator('#poema-en-curso .fantasma')).toHaveText(/^(verse · \d+\/16|next verse · 0\/16)$/);
 });
