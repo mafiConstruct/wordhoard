@@ -670,15 +670,15 @@ test('the thaw poem rises verse by verse', async ({ page }) => {
     const opacities = await versos.evaluateAll(els => els.map(el => getComputedStyle(el).opacity));
     expect(opacities.every(o => o === '1')).toBe(true);
   }).toPass({ timeout: count * 700 + 3000 });
-  // one bloom reads as one word, not "1 words bloomed"
-  await expect(page.locator('#final-stats')).toContainText('1 word bloomed');
+  // one bloom reads as one word kept, not "1 words"
+  await expect(page.locator('#final-stats')).toContainText('1 word kept from 1 bloom');
   await expect(page.locator('#final-stats')).not.toContainText('1 words');
   // the hoard value is on the ending, and it agrees with the born count it names
   const st = await page.locator('#final-stats').textContent();
   await expect(page.locator('#final-stats')).toHaveCSS('color', 'rgb(156, 200, 160)'); // #9cc8a0, the shipped ledger green
-  const born = /\((\d+) grafted blooms?, counted triple\)/.exec(st);
+  const born = /\((\d+) grafted words?, counted double\)/.exec(st);
   expect(st).toMatch(/hoard value \d+/);
-  expect(Number(/hoard value (\d+)/.exec(st)[1])).toBe(1 + 2 * (born ? Number(born[1]) : 0));
+  expect(Number(/hoard value (\d+)/.exec(st)[1])).toBe(1 + (born ? Number(born[1]) : 0));
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.copiedPoem = text; } } }));
   await page.click('#copiar-poema');
   await expect(page.locator('#copiar-poema')).toContainText('copied');
@@ -1380,11 +1380,11 @@ test('hoard value adds repeated grafted and plain blooms without conflating name
     };
   });
   await page.click('#comenzar');
-  await expect(page.locator('#caja-tesoro h3')).toHaveText('the hoard · value 7');
+  await expect(page.locator('#caja-tesoro h3')).toHaveText('the hoard · value 3');
   await expect(page.locator('#tesoro .tesoro-flor')).toHaveCount(2);
-  await expect(page.locator('#tesoro .tesoro-flor').filter({hasText:'«lolt»'})).toContainText('2 blooms · 6 value');
+  await expect(page.locator('#tesoro .tesoro-flor').filter({hasText:'«lolt»'})).toContainText('2 blooms · 2 value');
   await expect(page.locator('#tesoro .tesoro-flor').filter({hasText:'«ash»'})).toContainText('1 value');
-  await expect(page.locator('#tesoro')).toHaveAttribute('aria-label', /3 blooms — hoard value 7/);
+  await expect(page.locator('#tesoro')).toHaveAttribute('aria-label', /3 blooms — hoard value 3/);
 });
 
 test('hoard keeps earlier plain salt at one after salt becomes a grafted name', async ({ page }) => {
@@ -1401,9 +1401,10 @@ test('hoard keeps earlier plain salt at one after salt becomes a grafted name', 
     };
   });
   await page.click('#comenzar');
-  await expect(page.locator('#caja-tesoro h3')).toHaveText('the hoard · value 4');
+  // one spelling, one word kept, and one birth: 1 + 1 = 2, not 1 + 3
+  await expect(page.locator('#caja-tesoro h3')).toHaveText('the hoard · value 2');
   await expect(page.locator('#tesoro .tesoro-flor')).toHaveCount(1);
-  await expect(page.locator('#tesoro small')).toHaveText('2 blooms · 4 value');
+  await expect(page.locator('#tesoro small')).toHaveText('2 blooms · 2 value');
   await page.screenshot({path:'/downloads/wh-salt-origin-fixture.png'});
 });
 
