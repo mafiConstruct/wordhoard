@@ -1851,3 +1851,37 @@ test('one thaw is greeted in the singular', async ({ page }) => {
   await page.reload();
   await expect(page.locator('#saludo-estante')).toHaveText('1 thaw kept · best 6');
 });
+
+test('a word that comes back shows in how many thaws, once per thaw', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const mk = (code, lines, value) => ({ code, at: '2026-12-28T1' + value + ':00:00.000Z', local: '28 Dec', title: 'Just enough', metric: 2, value, bloomed: lines.length, grafts: 0, lines });
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      mk('e1', ['«ember», «salt»', '«ember» stood in the frost and lived.'], 5),
+      mk('e2', ['«ember», «dew»'], 6),
+      mk('e3', ['«ember», «salt», «ivy»'], 7),
+    ]));
+  });
+  await page.reload();
+  const filas = page.locator('#estante .deshielo');
+  await expect(filas).toHaveCount(3);
+  for (let i = 0; i < 3; i++) {
+    await filas.nth(i).click();
+    const poema = page.locator('#estante .poema-leido').nth(i);
+    await expect(poema).toBeVisible();
+    // ember is in all three thaws, and says so in each of them
+    await expect(poema.locator('.vuelve').first()).toHaveText(' · 3 thaws');
+    await expect(poema.locator('.verso', { hasText: 'ember' }).first()).toContainText('«ember» · 3 thaws');
+    await filas.nth(i).click();
+  }
+  // salt is in two thaws, dew and ivy in one: those carry no count
+  await filas.nth(0).click();
+  const poema = page.locator('#estante .poema-leido').nth(0);
+  await expect(poema.locator('.verso', { hasText: 'salt' })).toContainText('«salt» · 2 thaws');
+  await expect(poema.locator('.verso', { hasText: 'dew' })).toHaveCount(0);
+  await filas.nth(1).click();
+  const segundo = page.locator('#estante .poema-leido').nth(1);
+  await expect(segundo.locator('.verso', { hasText: 'dew' })).toContainText('«dew»');
+  // the only count in that verse belongs to ember, not to dew
+  await expect(segundo.locator('.verso', { hasText: 'dew' }).locator('.vuelve')).toHaveCount(1);
+});
