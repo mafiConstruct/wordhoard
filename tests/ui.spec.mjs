@@ -1631,6 +1631,9 @@ test('a shelf can be copied, emptied and brought back without duplicates', async
   await page.click('#estante .estante-copiar');
   const copied = await page.evaluate(() => window.__copied || '');
   expect(copied.startsWith('WORDHOARD-SHELF-1')).toBe(true);
+  // emptying asks by arming the button, not with a browser dialog
+  await page.click('#estante .estante-vaciar');
+  await expect(page.locator('#estante .estante-vaciar')).toHaveText('click again to empty');
   await page.click('#estante .estante-vaciar');
   await expect(page.locator('#estante .estante-cuenta')).toHaveText('no thaws kept yet');
   await page.click('#estante .estante-traer');
