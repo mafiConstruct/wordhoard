@@ -430,6 +430,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
           <button data-modo="injertar">graft (2)</button>
           <button data-modo="podar">cut</button>
           <button id="noche">end the night →</button>
+          <button id="deshacer" class="escondido" aria-pressed="false">undo</button>
         </div>
       </div>
       <div class="caja" id="caja-registro">
@@ -1013,6 +1014,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       }
     });
     $('noche').disabled = g.over;
+    actualizarDeshacer();
     // the hoard: a row of flowers earned, each on its family stem — the payoff accumulates visibly
     const cajaTesoro = $('caja-tesoro');
     if (g.poem.length) {
@@ -1276,6 +1278,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const A = g.beds[injertoSel[0]], B = g.beds[injertoSel[1]];
     if (!A || !B) { injertoSel = []; render(); return; }
     const pa = A.word, pb = B.word;
+    const antesInjerto = fotoEstado();
     const born = V.graft(g, injertoSel[0], injertoSel[1]);
     if (!born) { injertoSel = []; render(); return; }
     graftEchoes[injertoSel[0]] = { a: pa, b: pb, w: born };
@@ -1284,12 +1287,27 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     // hand the newborn to the player: already selected, plant mode armed
     semillaElegida = born; modo = 'plantar'; pista(born);
     render();
+    undoSnap = antesInjerto; actualizarDeshacer();
+  }
+
+  // one step back: the last action of this night can be undone, never past dawn
+  let undoSnap = null;
+  function fotoEstado() { const copia = JSON.parse(JSON.stringify(g)); copia.rng = g.rng; return copia; }
+  function actualizarDeshacer() { const b = $('deshacer'); if (b) b.classList.toggle('escondido', !undoSnap || g.over); }
+  function deshacerAccion() {
+    if (!undoSnap) return;
+    g = undoSnap; undoSnap = null;
+    modo = 'plantar'; injertoSel = []; semillaElegida = g.pouch[0] || null;
+    render();
+    $('guia').textContent = 'undo — the last action is back, and nothing was spent.';
+    actualizarDeshacer();
   }
 
   let gotaReciente = null;
   let lamparaReciente = null;
   function clicCama(i) {
     if (g.over) return;
+    const antes = fotoEstado();
     const p = g.beds[i];
     let notice = null;
     let gastada = false; // did this click spend an action?
@@ -1364,6 +1382,8 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     // a click that spent nothing still teaches: the tapped word opens its card,
     // so "click a planted word to inspect it" is true in every armed mode
     if (p && !gastada && modo !== 'injertar') pista(p.word, p);
+    if (gastada) undoSnap = antes;
+    actualizarDeshacer();
     if (notice) $('guia').textContent = notice;
     else seguirGuia();
   }
@@ -1413,7 +1433,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       modo = b.dataset.modo; injertoSel = []; render();
     };
   });
+  $('deshacer').onclick = deshacerAccion;
   $('noche').onclick = () => {
+    undoSnap = null;
     if (g.over) return;
     // remember which beds bloomed this night (not died) so render can keep
     // their flowers visible until the next night or a replant
