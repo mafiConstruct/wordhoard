@@ -207,7 +207,9 @@ test('vigorous seed head start agrees across card and late-night planting glow',
   await expect(page.locator('#pista')).not.toContainText('too late');
   await expect(page.locator('.cama.objetivo')).toHaveCount(9);
   await page.locator('.cama').first().click();
-  // Inspect the planted child, whose progress already includes that same head start.
+  // Planting a threatened word arms shelter, so arm plant first: with the pouch
+  // empty that button is the inspect mode and opens the planted word's card.
+  await page.click('button[data-modo="plantar"]');
   await page.locator('.cama').first().click();
   await expect(page.locator('#pista')).toContainText('6 more watered nights (2 with light every night)');
 });
@@ -334,6 +336,9 @@ test('repeating a lamp, full watering or shelter does not burn an action', async
     await page.click('button[data-modo="' + mode + '"]');
     await page.locator('.cama').first().click();
     await expect(page.locator('#acciones-restantes')).toHaveText('●○○');
+    // after a real action the coach arms the next tool; re-arm this one to prove
+    // that repeating the same tool on a word already handled costs nothing
+    await page.click('button[data-modo="' + mode + '"]');
     await page.locator('.cama').first().click();
     await expect(page.locator('#acciones-restantes')).toHaveText('●○○');
     await expect(page.locator('#guia')).toContainText('no action spent');
@@ -364,8 +369,12 @@ test('watering a full bed still spends an action when its neighbor needs the sip
 test('a night word gets honest water advice and cannot waste a lamp action', async ({ page }) => {
   await beginWithSeed(page, 'marrow');
   await page.locator('.cama').first().click();
+  // planting auto-arms the next tool, and an armed tool speaks for itself: go back to
+  // plant mode to hear the coach's read on the night word
+  await page.click('button[data-modo="plantar"]');
   await expect(page.locator('#guia')).toContainText('this night word does not need a lamp');
   await page.click('button[data-modo="luz"]');
+  await expect(page.locator('#guia')).toContainText('shun the light');
   await page.locator('.cama').first().click();
   await expect(page.locator('#acciones-restantes')).toHaveText('●●○');
   await expect(page.locator('#guia')).toContainText('no action spent');
@@ -572,7 +581,7 @@ test('the thaw poem rises verse by verse', async ({ page }) => {
   await expect(page.locator('#final-stats')).not.toContainText('1 words');
   // the hoard value is on the ending, and it agrees with the born count it names
   const st = await page.locator('#final-stats').textContent();
-  await expect(page.locator('#final-stats')).toHaveCSS('color', 'rgb(134, 181, 138)');
+  await expect(page.locator('#final-stats')).toHaveCSS('color', 'rgb(156, 200, 160)'); // #9cc8a0, the shipped ledger green
   const born = /\((\d+) grafted blooms?, counted triple\)/.exec(st);
   expect(st).toMatch(/hoard value \d+/);
   expect(Number(/hoard value (\d+)/.exec(st)[1])).toBe(1 + 2 * (born ? Number(born[1]) : 0));
@@ -675,6 +684,10 @@ test('watering next to a frost-threatened word warns that the damp deepens its b
   await begin(page, 'seed-2xk5l0'); // night 1: frost force 1; pouch starts with lantern, crow
   const beds = page.locator('#camas > .cama');
   await beds.nth(0).click(); // plant lantern in bed 1
+  // planting a threatened word arms shelter for it (the coach names the next
+  // move); re-arm plant and pick crow so the second click plants, not shelters
+  await page.click('button[data-modo="plantar"]');
+  await page.locator('#bolsa .semilla', { hasText: 'crow' }).click();
   await beds.nth(1).click(); // plant crow in bed 2
   await expect(beds.nth(0)).toHaveAttribute('aria-label', /frost threatens it tonight \(−2\)/);
   await page.click('button[data-modo="regar"]');
@@ -767,6 +780,8 @@ test('the title screen shows a word growing before any rules', async ({ page }) 
 test('on a frost night the coach names the watering gamble', async ({ page }) => {
   await begin(page, 'seed-2xk5l0'); // night 1: frost force 1
   await page.locator('#camas > .cama').first().click(); // plant lantern
+  // planting auto-arms shelter; back in plant mode the coach lays out the gamble
+  await page.click('[data-modo="plantar"]');
   await expect(page.locator('#guia')).toContainText('wets it for the frost');
   // a wet word warns harder in its bed label than a dry one would
   await page.click('[data-modo="regar"]');
@@ -1224,7 +1239,8 @@ test('a bed status line has readable contrast (not the dim UI green)', async ({ 
   await beginWithSeed(page, 'ash');
   const bed = page.locator('#camas > .cama').first();
   await bed.click();
-  await expect(bed.locator('.estado')).toHaveCSS('color', 'rgb(134, 181, 138)');
+  // the DEV-2 readability pass repaints .estado from the dim #86b58a to #9cc8a0
+  await expect(bed.locator('.estado')).toHaveCSS('color', 'rgb(156, 200, 160)');
 });
 
 test('each seed in the pouch shows its nights to bloom, thirst and frost shield without a click', async ({ page }) => {
