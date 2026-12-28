@@ -1556,3 +1556,21 @@ test('the poem panel shows the poem the thaw will print, line for line', async (
   expect(panel.length).toBeGreaterThan(0);
   expect(panel).toEqual(thaw);
 });
+
+test('a plant names its theme before it blooms, and the verse shows it', async ({ page }) => {
+  test.setTimeout(60000);
+  await begin(page, 'seed-2xk5l0');
+  const bed = page.locator('#camas > .cama').first();
+  await bed.click();
+  await expect(bed.locator('.tema')).toHaveText('flame');
+  for (let n = 0; n < 3; n++) {
+    await page.click('button[data-modo="regar"]');
+    await bed.click();
+    await page.click('button[data-modo="luz"]');
+    await bed.click();
+    await page.click('#noche');
+  }
+  await expect(page.locator('#poema-en-curso .tema-verso').first()).toContainText('flame');
+  const lines = await page.locator('#poema-en-curso .linea').count();
+  expect(lines).toBeGreaterThan(0);
+});
