@@ -620,6 +620,23 @@ test('a word that cannot bloom can be cut, and its bed comes free', async ({ pag
   }
 });
 
+test('the last action of the night can be undone, once, and not past dawn', async ({ page }) => {
+  await beginWithSeed(page, 'lantern');
+  const bed = page.locator('#camas .cama').first();
+  await expect(page.locator('#deshacer')).toBeHidden(); // nothing spent yet
+  await bed.click(); // plant: one action
+  await expect(page.locator('#acciones-restantes')).toHaveText('●●○');
+  await expect(page.locator('#deshacer')).toBeVisible();
+  await page.click('#deshacer');
+  await expect(bed.locator('.palabra')).toHaveCount(0); // the planting is back
+  await expect(page.locator('#acciones-restantes')).toHaveText('●●●');
+  await expect(page.locator('#guia')).toContainText('undo');
+  await expect(page.locator('#deshacer')).toBeHidden(); // one step only
+  await bed.click();
+  await page.click('#noche');
+  await expect(page.locator('#deshacer')).toBeHidden();
+});
+
 test('the thaw poem rises verse by verse', async ({ page }) => {
   await beginWithSeed(page, 'lantern', false, 12); // day 12: bloom at 14, ending right after
   const bed = page.locator('#camas > .cama').first();
