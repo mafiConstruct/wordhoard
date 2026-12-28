@@ -354,6 +354,9 @@ header .datos b { color: var(--bright); }
 #pantalla-final #final-jardin .final-flor svg, #pantalla-final #final-jardin .final-marchita svg { width: 30px; height: 40px; }
 #pantalla-final .stats { font-size: 12px; line-height: 1.55; margin-bottom: 8px; color: #9cc8a0; }
 #pantalla-final .fila { margin-top: 8px; }
+#pantalla-final #tarjeta-caja { margin-top: 10px; }
+#pantalla-final #tarjeta-caja img { width: 100%; max-width: 300px; display: block; border: 1px solid var(--line); border-radius: 4px; }
+#pantalla-final #tarjeta-bajar { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--water); }
 /* A: illustrated title, big quiet begin */
 #ilustracion-inicio { display: block; margin: 0 auto 10px; width: min(230px, 70%); height: auto; cursor: pointer; }
 #pantalla-inicio .tarjeta { cursor: pointer; }
@@ -488,6 +491,11 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       <button id="copiar-poema">copy the poem</button>
       <button id="otra-siembra">another seed</button>
       <button id="repetir-siembra">replay this seed</button>
+      <button id="tarjeta-cosecha">share card</button>
+    </div>
+    <div id="tarjeta-caja" class="escondido">
+      <img id="tarjeta-img" alt="the thaw card: this run as one image">
+      <a id="tarjeta-bajar" download="wordhoard-thaw-card.png">save the image</a>
     </div>
   </div>
 </div>
@@ -1534,6 +1542,139 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     }
     b.textContent = done ? 'copied — it\'s yours' : 'copy failed — select the poem by hand';
     setTimeout(() => { b.textContent = 'copy the poem'; }, 2200);
+  };
+  // the thaw card: the finished run drawn as one image the player can keep or
+  // post. It reads only from g.ending and g.poem, so the card cannot claim
+  // anything the run did not do.
+  function dibujarTarjeta() {
+    const e = g.ending;
+    const W = 1080, H = 1350, M = 80;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    const MONO = '"IBM Plex Mono", "JetBrains Mono", Menlo, Consolas, monospace';
+    const FAM = { light: '#e8e2a0', water: '#8ac6d1', earth: '#c8a06a', stone: '#a0a8a0' };
+    const inner = W - M * 2;
+    function wrap(text, font, maxW) {
+      x.font = font;
+      const out = []; let line = '';
+      for (const word of String(text).split(' ')) {
+        const t = line ? line + ' ' + word : word;
+        if (x.measureText(t).width > maxW && line) { out.push(line); line = word; } else { line = t; }
+      }
+      if (line) out.push(line);
+      return out;
+    }
+    function flower(cx, cy, r, color, withered) {
+      x.save();
+      x.strokeStyle = withered ? '#3a4a3a' : '#4f7a52';
+      x.lineWidth = 3;
+      x.beginPath(); x.moveTo(cx, cy + r * 1.7); x.lineTo(cx, cy + r * 0.2); x.stroke();
+      if (withered) {
+        x.fillStyle = '#2f3d2f';
+        x.beginPath(); x.ellipse(cx, cy, r * 0.42, r * 0.62, 0, 0, Math.PI * 2); x.fill();
+      } else {
+        x.fillStyle = color;
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+          x.beginPath();
+          x.ellipse(cx + Math.cos(a) * r * 0.62, cy + Math.sin(a) * r * 0.62, r * 0.44, r * 0.30, a, 0, Math.PI * 2);
+          x.fill();
+        }
+        x.fillStyle = '#0a0f0a';
+        x.beginPath(); x.arc(cx, cy, r * 0.24, 0, Math.PI * 2); x.fill();
+      }
+      x.restore();
+    }
+    // ground and frame
+    x.fillStyle = '#0a0f0a'; x.fillRect(0, 0, W, H);
+    const glow = x.createRadialGradient(W / 2, H * 0.44, 40, W / 2, H * 0.44, H * 0.74);
+    glow.addColorStop(0, 'rgba(90,150,95,0.20)'); glow.addColorStop(1, 'rgba(10,15,10,0)');
+    x.fillStyle = glow; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#2a3f2a'; x.lineWidth = 2; x.strokeRect(34, 34, W - 68, H - 68);
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.font = '24px ' + MONO; x.fillStyle = '#4f7a52';
+    if ('letterSpacing' in x) x.letterSpacing = '10px';
+    x.fillText('WORDHOARD', W / 2, 122);
+    if ('letterSpacing' in x) x.letterSpacing = '0px';
+
+    const kept = [...new Set(g.poem)];
+    const lost = [...new Set(g.lost)].filter(w => !g.poem.includes(w));
+    const all = kept.map(w => ({ w, dead: false })).concat(lost.map(w => ({ w, dead: true })));
+    const rows = Math.max(1, Math.ceil(all.length / 8));
+    const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const statsText = plural(e.days, 'night', 'nights') + ' \u00b7 ' + plural(e.bloomed, 'word bloomed', 'words bloomed') + ' \u00b7 ' +
+      plural(e.lost, 'lost', 'lost') + ' \u00b7 ' + plural(e.grafts, 'graft', 'grafts') + ' \u00b7 diversity ' + e.diversity + '/4 \u00b7 hoard value ' + e.value + (e.value < 10 ? ' \u00b7 the hoard sings at 10' : '');
+
+    let tFont = 66;
+    let tLines = wrap(e.title, tFont + 'px ' + MONO, inner);
+    while (tLines.length > 2 && tFont > 40) { tFont -= 4; tLines = wrap(e.title, tFont + 'px ' + MONO, inner); }
+    const subLines = e.subtitle ? wrap(e.subtitle, '28px ' + MONO, inner) : [];
+    const statsLines = wrap(statsText, '28px ' + MONO, inner);
+    const GAP = 30, TOP = 186, BOTTOM = 150, ROW = 176;
+    const avail = H - BOTTOM - TOP;
+    let pFont = 40, pLines = [], total = 0;
+    for (;;) {
+      pLines = [];
+      for (const l of e.lines) pLines.push(...wrap(l, pFont + 'px ' + MONO, inner));
+      total = tLines.length * tFont * 1.06 + (subLines.length ? subLines.length * 38 + 12 : 0) + pLines.length * pFont * 1.45 +
+        (rows * ROW + 18) + statsLines.length * 38 + 44 + GAP * 2;
+      if (total <= avail || pFont <= 22) break;
+      pFont -= 2;
+    }
+    let y = TOP + Math.max(0, (avail - total) / 2);
+    x.font = tFont + 'px ' + MONO; x.fillStyle = '#e8c872';
+    for (const l of tLines) { y += tFont * 1.02; x.fillText(l, W / 2, y); }
+    y += GAP;
+    if (subLines.length) {
+      x.font = '28px ' + MONO; x.fillStyle = '#4f7a52';
+      for (const l of subLines) { y += 38; x.fillText(l, W / 2, y); }
+      y += 12;
+    }
+    x.font = pFont + 'px ' + MONO;
+    for (const l of pLines) {
+      y += pFont * 1.45;
+      x.fillStyle = / stood in the frost/.test(l) ? '#8ac6d1' : '#a8e6a3';
+      x.fillText(l, W / 2, y);
+    }
+    y += 18;
+    all.forEach((item, i) => {
+      const row = Math.floor(i / 8), col = i % 8;
+      const inRow = Math.min(8, all.length - row * 8);
+      const step = inner / inRow;
+      const cx = M + step * col + step / 2;
+      const cy = y + row * ROW + 52;
+      flower(cx, cy, 34, FAM[V.familyOf(item.w)] || '#a8e6a3', item.dead);
+      x.font = '22px ' + MONO; x.fillStyle = item.dead ? '#3f5540' : '#d7ffd2';
+      x.fillText('\u00ab' + item.w + '\u00bb', cx, cy + 74);
+    });
+    y += rows * ROW;
+    y += GAP;
+    x.font = '28px ' + MONO; x.fillStyle = '#9cc8a0';
+    for (const l of statsLines) { y += 38; x.fillText(l, W / 2, y); }
+    y += 40;
+    x.font = '26px ' + MONO; x.fillStyle = '#4f7a52';
+    x.fillText('seed: ' + e.code, W / 2, y);
+    x.font = '22px ' + MONO;
+    x.fillText('maficonstruct.itch.io/wordhoard', W / 2, H - 74);
+
+    return c.toDataURL('image/png');
+  }
+  $('tarjeta-cosecha').onclick = () => {
+    const b = $('tarjeta-cosecha');
+    const volver = () => setTimeout(() => { b.textContent = 'share card'; }, 2400);
+    try {
+      const url = dibujarTarjeta();
+      $('tarjeta-img').src = url;
+      const a = $('tarjeta-bajar');
+      a.href = url;
+      a.download = 'wordhoard-thaw-' + g.ending.code + '.png';
+      $('tarjeta-caja').classList.remove('escondido');
+      b.textContent = 'card ready — save it below';
+    } catch (err) {
+      b.textContent = 'card failed — copy the poem instead';
+    }
+    volver();
   };
   $('otra-siembra').onclick = () => { $('pantalla-final').classList.add('escondido'); $('pantalla-inicio').classList.remove('escondido'); $('entrada-siembra').value = ''; $('entrada-siembra').focus(); };
   $('repetir-siembra').onclick = () => empezar(g.code);
