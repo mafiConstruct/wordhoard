@@ -514,7 +514,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     <div class="como">
       <p><b>1.</b> Click a glowing garden bed to plant the selected word — or pick another in your pouch first.</p>
       <p><b>2.</b> Water what you want to grow; a lamp speeds a whole row for one night, and fire words feed on it. When frost is forecast, shelter your words — night words don't mind it, and wet words freeze harder. The sky shows tonight and tomorrow: a word still wet when tomorrow's frost comes freezes harder too.</p>
-      <p><b>3.</b> After 14 nights, every word that bloomed becomes your poem. A grafted word that blooms counts triple in the hoard that names your ending.</p>
+      <p><b>3.</b> After 14 nights, every word that bloomed becomes your poem. The hoard counts different words, not copies; a grafted word that blooms is worth double. Eight sings, five is enough.</p>
     </div>
       <div class="nota">
       watering also dampens the neighboring beds in the row · grafting two stems
@@ -1682,7 +1682,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     if (e.subtitle) lines.push(e.subtitle);
     lines.push('', ...e.lines, '',
       'you survived ' + e.days + ' nights · ' + e.bloomed + (e.bloomed === 1 ? ' word bloomed · ' : ' words bloomed · ') +
-      e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted bloom, counted triple)' : ' grafted blooms, counted triple)') : '') + (e.value < 10 ? ' · the hoard sings at 10' : ''),
+      e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted double)' : ' grafted words, counted double)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : ''),
       'seed: ' + e.code + ' — WORDHOARD');
     const text = lines.join('\n');
     // clipboard API first (needs permission inside an iframe), then the old-school
@@ -1760,7 +1760,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const rows = Math.max(1, Math.ceil(all.length / 8));
     const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
     const statsText = plural(e.days, 'night', 'nights') + ' \u00b7 ' + plural(e.bloomed, 'word bloomed', 'words bloomed') + ' \u00b7 ' +
-      plural(e.lost, 'lost', 'lost') + ' \u00b7 ' + plural(e.grafts, 'graft', 'grafts') + ' \u00b7 diversity ' + e.diversity + '/4 \u00b7 hoard value ' + e.value + (e.value < 10 ? ' \u00b7 the hoard sings at 10' : '');
+      plural(e.lost, 'lost', 'lost') + ' \u00b7 ' + plural(e.grafts, 'graft', 'grafts') + ' \u00b7 diversity ' + e.diversity + '/4 \u00b7 hoard value ' + e.value + (e.value < 8 ? ' \u00b7 the hoard sings at 8' : '');
 
     let tFont = 66;
     let tLines = wrap(e.title, tFont + 'px ' + MONO, inner);
@@ -1905,6 +1905,7 @@ function guardarDeshielo(e) {
       at: ahora.toISOString(),
       local: ahora.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
       title: e.title,
+      metric: 2,
       value: e.value,
       bloomed: e.bloomed,
       grafts: e.grafts,
@@ -1922,7 +1923,7 @@ function vaciarEstante() {
 function historialDe(code) {
   const key = String(code || '').trim();
   if (!key) return null;
-  const list = leerEstante().filter(e => e.code === key);
+  const list = leerEstante().filter(e => e.code === key && e.metric === 2);
   if (!list.length) return null;
   return { count: list.length, best: Math.max.apply(null, list.map(e => e.value || 0)) };
 }
@@ -1963,7 +1964,7 @@ function pintarEstante() {
       poem.hidden = true;
       const clave = document.createElement('div');
       clave.className = 'poema-clave';
-      clave.textContent = 'seed ' + e.code + ' · ' + e.title + ' · ' + e.bloomed + (e.bloomed === 1 ? ' bloom' : ' blooms') + ' · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts');
+      clave.textContent = 'seed ' + e.code + ' · ' + e.title + ' · ' + e.bloomed + (e.bloomed === 1 ? ' bloom' : ' blooms') + ' · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + (e.metric === 2 ? '' : ' · kept under the old count');
       const versos = document.createElement('div');
       versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div>').join('');
       poem.append(clave, versos);
@@ -2028,7 +2029,7 @@ function mostrarFinal() {
     stats.textContent =
       'you survived ' + plural(e.days, 'night', 'nights') + ' · ' + plural(e.bloomed, 'word bloomed', 'words bloomed') + ' · ' +
       plural(e.lost, 'lost', 'lost') + ' · ' + plural(e.grafts, 'graft', 'grafts') + ' · diversity ' + e.diversity + '/4' +
-      ' · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted bloom, counted triple)' : ' grafted blooms, counted triple)') : '') + (e.value < 10 ? ' · the hoard sings at 10' : '');
+      ' · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted double)' : ' grafted words, counted double)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : '');
     stats.append(document.createElement('br'), document.createTextNode('seed: ' + e.code));
     guardarDeshielo(e);
     pintarEstante();
