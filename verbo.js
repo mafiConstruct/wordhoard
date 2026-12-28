@@ -396,13 +396,16 @@
   function finish(state) {
     state.over = true;
     const fams = new Set(state.poem.map(w => traits(w).fam)).size;
-    // a born (grafted) word that blooms counts triple: grafting costs two growing
-    // words and two actions, so it has to pay in the hoard, not only in the verse
-    const born = state.bloomRecords.filter(record => record.grafted).length;
-    const value = state.poem.length + 2 * born;
+    // the hoard counts words, not copies: a word that blooms three times is one
+    // word. A born (grafted) word is worth double, once, because grafting spends
+    // two growing words and two actions to make it.
+    const distinct = [...new Set(state.poem)];
+    const bornWords = [...new Set(state.bloomRecords.filter(r => r.grafted).map(r => r.word))].filter(w => distinct.includes(w));
+    const born = bornWords.length;
+    const value = distinct.length + born;
     let title;
-    if (value >= 10) title = 'The hoard sings';
-    else if (value >= 6) title = 'Just enough';
+    if (value >= 8) title = 'The hoard sings';
+    else if (value >= 5) title = 'Just enough';
     else if (state.poem.length >= 1) title = 'Almost nothing';
     else title = 'Silence';
     const lostUniq = [...new Set(state.lost)].length;
