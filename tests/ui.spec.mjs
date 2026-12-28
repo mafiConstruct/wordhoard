@@ -1530,3 +1530,29 @@ for(const width of [1152,800,320]){
   await expect(page.locator('#acciones-numero')).toHaveText('1/3');
  });
 }
+
+test('the poem panel shows the poem the thaw will print, line for line', async ({ page }) => {
+  test.setTimeout(90000);
+  await begin(page, 'seed-2xk5l0');
+  const bed = page.locator('#camas > .cama').first();
+  for (let n = 0; n < 3; n++) {
+    if (n === 0) await bed.click();
+    await page.click('button[data-modo="regar"]');
+    await bed.click();
+    await page.click('button[data-modo="luz"]');
+    await bed.click();
+    await page.click('#noche');
+  }
+  // a new flower adds its word to the panel in the same turn
+  await expect(page.locator('#poema-en-curso')).toContainText('lantern');
+  for (let n = 0; n < 14; n++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.click('#noche');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  const text = sel => page.locator(sel).evaluateAll(els => els.map(e => e.textContent.trim()));
+  const panel = await text('#poema-en-curso .verso');
+  const thaw = await text('#final-poema .verso');
+  expect(panel.length).toBeGreaterThan(0);
+  expect(panel).toEqual(thaw);
+});

@@ -353,6 +353,10 @@ header .datos b { color: var(--bright); }
 #pantalla-final #final-jardin { margin: 0 0 10px; gap: 6px 12px; }
 #pantalla-final #final-jardin .final-flor svg, #pantalla-final #final-jardin .final-marchita svg { width: 30px; height: 40px; }
 #pantalla-final .stats { font-size: 12px; line-height: 1.55; margin-bottom: 8px; color: #9cc8a0; }
+#caja-poema .poema { font-size: 13px; line-height: 1.6; color: #cfe6cf; }
+#caja-poema .poema .verso { margin-bottom: 2px; }
+#caja-poema .poema .verso-helada { color: var(--amber); }
+#caja-poema .poema .vacio { color: #86b58a; font-style: italic; }
 #pantalla-final .fila { margin-top: 8px; }
 #pantalla-final #tarjeta-caja { margin-top: 10px; }
 #pantalla-final #tarjeta-caja img { width: 100%; max-width: 300px; display: block; border: 1px solid var(--line); border-radius: 4px; }
@@ -432,6 +436,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
           <button id="noche">end the night →</button>
           <button id="deshacer" class="escondido" aria-pressed="false">undo</button>
         </div>
+      </div>
+      <div class="caja" id="caja-poema">
+        <h3>the poem so far</h3>
+        <div class="poema" id="poema-en-curso"></div>
       </div>
       <div class="caja" id="caja-registro">
         <h3>log</h3>
@@ -774,7 +782,21 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
 
   let logPrevio = 0;
 
+  // the poem being written: the same lines the thaw prints, read from the same
+  // engine call, so what the player sees while playing is what the thaw says.
+  function pintarPoemaEnCurso() {
+    const caja = $('poema-en-curso');
+    if (!caja || !g) return;
+    if (!g.over && !g.poem.length) {
+      caja.innerHTML = '<div class="vacio">no flower yet: the poem starts with the first bloom.</div>';
+      return;
+    }
+    const lines = g.over && g.ending ? g.ending.lines : V.composePoem(g);
+    caja.innerHTML = lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div>').join('');
+  }
+
   function render(primero) {
+    pintarPoemaEnCurso();
     $('dia').textContent = g.over ? 'thaw' : g.day;
     $('dia-label').textContent = g.over ? 'the' : 'night';
     $('dia-max').textContent = g.over ? ' has come' : ' / 14';
