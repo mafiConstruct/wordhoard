@@ -287,3 +287,28 @@ console.log(fails === 0 ? 'MEMORY OK' : 'MEMORY FAILURES: ' + fails);
 console.log(fails === 0 ? 'WEATHER OK' : 'WEATHER FAILURES: ' + fails);
 console.log(fails === 0 ? 'ALL OK' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);
+
+// 12. A born word can be grafted again: the line goes deeper than one generation
+{
+  const g = V.newGame('graft-line');
+  g.pouch = ['elm', 'silt', 'frost', 'bark'];
+  V.plantAt(g, 0, 'elm'); V.plantAt(g, 1, 'silt');
+  for (let n = 0; n < 4; n++) {
+    for (const bed of [0, 1]) { V.water(g, bed); V.light(g, bed); }
+    V.endDay(g);
+    if (g.beds[0] && g.beds[0].stage >= 2 && g.beds[1] && g.beds[1].stage >= 2) break;
+  }
+  ok(g.beds[0] && g.beds[0].stage >= 2 && g.beds[1] && g.beds[1].stage >= 2, 'two grown stems for the first graft');
+  g.actions = 3;
+  const born = V.graft(g, 0, 1);
+  ok(!!born, 'first graft makes a word: ' + born);
+  ok(g.vigorous[born] === true, 'the born word arrives vigorous');
+  V.plantAt(g, 2, born);
+  ok(g.beds[2] && g.beds[2].stage >= 2, 'a born word is planted already grown');
+  V.plantAt(g, 3, 'bark');
+  for (let n = 0; n < 4 && g.beds[3] && g.beds[3].stage < 2; n++) { V.water(g, 3); V.light(g, 3); V.endDay(g); }
+  g.actions = 3;
+  const second = V.graft(g, 2, 3);
+  ok(!!second, 'a born word takes a second graft: ' + second);
+  ok(second !== born, 'the second graft makes a different word');
+}
