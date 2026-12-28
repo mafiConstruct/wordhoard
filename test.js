@@ -177,8 +177,9 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
     if (g.actions > 0 && g.beds[0]) V.water(g, 0);
     V.endDay(g);
   }
-  const hero = g.ending.lines.find(l => l.includes('stood in the frost'));
-  ok(hero && hero.includes('ember'), 'poem names the scarred word: ' + JSON.stringify(g.ending.lines));
+  // the thaw asks the engine which line is the hero's, never its words
+  const hero = g.ending.hero;
+  ok(hero && hero.includes('ember') && g.ending.lines.includes(hero), 'poem names the scarred word: ' + JSON.stringify(g.ending.lines));
 }
 // 9. The sky is dealt with the game and never moves
 {
@@ -283,9 +284,9 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   // A second copy scars, survives that night, and then dies. The first bloom was never scarred.
   const h=V.newGame('scar-origin');h.pouch=['salt'];V.plantAt(h,0,'salt');h.beds[0].stage=4;h.forecast=0;V.endDay(h);
   V.plantAt(h,0,'salt');h.beds[0].health=2;h.forecast=1;V.endDay(h);h.forecast=1;V.endDay(h);V.finish(h);
-  ok(h.lost.includes('salt')&&!h.ending.lines.some(l=>l.includes('stood in the frost')),'unscarred bloom cannot inherit a later dead copy scar');
+  ok(h.lost.includes('salt')&&!h.ending.hero,'unscarred bloom cannot inherit a later dead copy scar');
   h.over=false;h.frozenBeds={};V.plantAt(h,0,'salt');h.beds[0].stage=4;h.beds[0].health=20;h.forecast=1;V.endDay(h);V.finish(h);
-  ok(h.bloomRecords.some(r=>r.scarred)&&h.ending.lines.some(l=>l.includes('stood in the frost')),'a genuinely scarred bloom earns its own verse');
+  ok(h.bloomRecords.some(r=>r.scarred)&&!!h.ending.hero,'a genuinely scarred bloom earns its own verse');
 }
 
 // 12. A born word refuses a second graft: the night is better spent on a bloom
@@ -436,11 +437,45 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   ok(seen.size >= 8, 'at least eight closing forms, got ' + seen.size);
 }
 
+// 30. The hero verse says what happened, and the thaw finds it by structure
+{
+  const formas = new Set();
+  let conHeroe = 0;
+  const play = g => {
+    while (!g.over) {
+      let guard = 0;
+      while (g.actions > 0 && guard++ < 30) {
+        const beds = g.beds.map((p, j) => ({ p, j })).filter(x => x.p);
+        const dry = beds.find(x => x.p.water === 0 && x.p.stage < 4);
+        if (dry) { const c = Math.floor(dry.j / 3) * 3 + 1; V.water(g, g.beds[c] ? c : dry.j); continue; }
+        const empty = g.beds.findIndex(b => !b);
+        if (empty > -1 && g.pouch.length) { V.plantAt(g, empty, g.pouch[0]); continue; }
+        break;
+      }
+      V.endDay(g);
+    }
+    return g;
+  };
+  for (let i = 0; i < 20; i++) {
+    const g = play(V.newGame('hero-test-' + i));
+    if (g.ending.hero) { conHeroe++; formas.add(g.ending.hero.replace(/«[^»]+»/g, 'W')); }
+  }
+  ok(conHeroe >= 10, 'twenty gardens give a marked word to write about: ' + conHeroe);
+  ok(formas.size >= 3, 'the hero verse varies with what happened: ' + [...formas].join(' | '));
+  let semilla = null, a = null;
+  for (let i = 0; i < 40 && !a; i++) { const g = play(V.newGame('hero-same-' + i)); if (g.ending.hero) { semilla = 'hero-same-' + i; a = g; } }
+  const b = play(V.newGame(semilla));
+  ok(!!semilla && a.ending.hero === b.ending.hero, 'two runs of one seed say the same line: ' + semilla);
+  ok(a.ending.hero === V.heroVerse(a) && a.ending.lines.includes(a.ending.hero), 'the thaw finds the hero line by asking, not by reading its words');
+}
+
 console.log('checks run: ' + checks);
 console.log(fails === 0 ? 'MEMORY OK' : 'MEMORY FAILURES: ' + fails);
 console.log(fails === 0 ? 'WEATHER OK' : 'WEATHER FAILURES: ' + fails);
 console.log(fails === 0 ? 'ALL OK' : fails + ' FAILURES');
+
 process.exit(fails === 0 ? 0 : 1);
+
 
 // the row is a rule a player has to be shown: the first lamp that covers more
 // than one word names them, the first sip that reaches a neighbour says so, and

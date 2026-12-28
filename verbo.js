@@ -253,6 +253,7 @@
         p.dry = 0;
       } else if (p.water <= 0 && p.traits.thirst > 0 && p.age >= 2) {
         p.health--;
+        p.dryEver = true;
         say(state, tag(p, i) + ' went thirsty (−1 health).');
       } else if (p.water > 0) { p.water--; p.dry = 0; }
       // frost: night words are at home in it; fire words suffer
@@ -261,7 +262,17 @@
         const th = plantTheme(p, state);
         const base = Math.max(0, frost - p.traits.hardiness);
         const dmg = frostDamage(state, p);
-        if (dmg > 0) { frostHurt = true; p.health -= dmg; say(state, 'the frost hit ' + tag(p, i) + ' (−' + dmg + ')' + (p.wetAtDusk ? ' — wet, it froze harder.' : '.')); if (p.health > 0) { p.scarred = true; state.scarred[p.word] = true; } else frostTookIt = true; }
+        if (dmg > 0) {
+          frostHurt = true; p.health -= dmg;
+          // what the bite was like, kept for the poem: a hard bite, a wet one,
+          // and whether the glass was over it that night
+          p.frost = (p.frost || 0) + dmg;
+          if (!p.biteNight) p.biteNight = state.day;
+          if (p.wetAtDusk) p.frozeWet = true;
+          if (p.sheltered) p.shelteredEver = true;
+          say(state, 'the frost hit ' + tag(p, i) + ' (−' + dmg + ')' + (p.wetAtDusk ? ' — wet, it froze harder.' : '.'));
+          if (p.health > 0) { p.scarred = true; state.scarred[p.word] = true; } else frostTookIt = true;
+        }
         else if (th === 'night' && base > 0) say(state, tag(p, i) + ' is at home in the frost.');
       }
       // death
@@ -289,7 +300,7 @@
       const p = state.beds[i];
       if (p && p.stage >= 4) {
         state.poem.push(p.word);
-        state.bloomRecords.push({word:p.word, grafted:!!p.grafted, theme:plantTheme(p, state), scarred:!!p.scarred, parents:p.parents ? p.parents.slice() : null});
+        state.bloomRecords.push({word:p.word, grafted:!!p.grafted, theme:plantTheme(p, state), scarred:!!p.scarred, frost:p.frost || 0, wet:!!p.frozeWet, sheltered:!!p.shelteredEver, dry:!!p.dryEver, biteNight:p.biteNight || 0, night:state.day, parents:p.parents ? p.parents.slice() : null});
         state.bloomed++;
         // one bloom, one seed back: replanting a saved word is a choice,
         // not a way to fill the garden with copies of it
@@ -378,6 +389,36 @@
     return 'winter keeps «' + kept[0] + '», and ' + (kept.length - 1) + ' names more.';
   }
 
+  // One line for the word that took frost and lived. Which line depends on how
+  // the cold met it, and never on chance: the same garden says the same thing.
+  // The thaw labels this line FROST by asking for it, not by reading its words,
+  // so the verse is free to stop repeating "frost" in every garden.
+  function heroLine(state, word) {
+    const recs = state.bloomRecords.filter(r => r.word === word && r.scarred);
+    const rec = recs.find(r => r.wet) || recs.find(r => (r.frost || 0) >= 2) || recs.find(r => r.sheltered) || recs.find(r => r.dry) || recs[0] || {};
+    const w = '«' + word + '»';
+    const kept = [];
+    for (const x of state.poem) if (!kept.includes(x)) kept.push(x);
+    // the garden's shape first: a word the frost left alone is a different
+    // story from one that opened the morning after its bite
+    if (kept.length === 1) return w + ' was the only word the frost left standing.';
+    if (rec.biteNight && rec.night === rec.biteNight + 1) return w + ' was bitten and opened the next morning.';
+    if ((rec.frost || 0) >= 2) return w + ' took a hard bite of the frost and lived.';
+    if (rec.sheltered) return w + ' spent the cold night under glass and lived.';
+    if (rec.dry) return w + ' went thirsty and cold and still opened.';
+    if (rec.wet) return w + ' froze with the water still on it and lived.';
+    return w + ' stood in the frost and lived.';
+  }
+
+  // the hero verse of a garden, or null: the thaw asks this instead of reading
+  // the line's words, so the label survives any wording
+  function heroVerse(state) {
+    const kept = [];
+    for (const w of state.poem) if (!kept.includes(w)) kept.push(w);
+    const hero = kept.find(w => state.bloomRecords.some(r => r.word === w && r.scarred));
+    return hero ? heroLine(state, hero) : null;
+  }
+
   function composePoem(state) {
     // a word that bloomed anywhere is saved, even if another copy of it died:
     // winter can only keep what never bloomed
@@ -434,7 +475,7 @@
     // quote every harvested word: the verse is a word your garden grew,
     // and the quotes tie it to the flowers standing below
     const lines = themed.map(bornLast).map(line => line.split(', ').map(w => '«' + w + '»').join(', ')).concat(rares.map(w => '«' + w + '»'));
-    if (hero) lines.push('«' + hero + '» stood in the frost and lived.');
+    if (hero) lines.push(heroLine(state, hero));
     if (bornChild) lines.push('«' + bornChild + '», child of «' + bornRecord.parents[0] + '» and «' + bornRecord.parents[1] + '».');
     else if (words.some(w => bloomedBorn(w))) lines.push('one of these words was never heard before.');
     lines.push(cierre(state));
@@ -481,6 +522,7 @@
       days: Math.min(state.day - 1, DAYS),
       bloomed: state.bloomed,
       born, value,
+      hero: heroVerse(state),
       grafts: state.grafts,
       lost: state.lost.length,
       diversity: fams,
@@ -493,6 +535,6 @@
     newGame, endDay, plantAt, water, light, shelter, graft, prune, finish, stageCost,
     traits, blend, familyOf, themeOf, plantTheme, composePoem, aliveCount, frostDamage,
     LEXICON, RARE, THEME_MAP, STAGES, BEDS, DAYS, ACTIONS_PER_DAY, frostFor, dealSky,
-    mulberry32, hashStr,
+    mulberry32, hashStr, heroVerse, heroLine,
   };
 });

@@ -539,7 +539,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     <div class="como">
       <p><b>1.</b> Click a glowing garden bed to plant the selected word — or pick another in your pouch first.</p>
       <p><b>2.</b> Water what you want to grow; a lamp speeds a whole row for one night, and fire words feed on it. When frost is forecast, shelter your words — night words don't mind it, and wet words freeze harder. The sky shows tonight and tomorrow: a word still wet when tomorrow's frost comes freezes harder too.</p>
-      <p><b>3.</b> After 14 nights, every word that bloomed becomes your poem. The hoard counts different words, not copies; a grafted word that blooms is worth double. Eight sings, five is enough.</p>
+      <p><b>3.</b> After 14 nights, every word that bloomed becomes your poem. The hoard counts different words, not copies; a grafted word that blooms is worth three, not one. Eight sings, five is enough.</p>
     </div>
       <div class="nota">
       watering also dampens the neighboring beds in the row · grafting two stems
@@ -899,6 +899,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       return;
     }
     const lines = g.over && g.ending ? g.ending.lines : V.composePoem(g);
+    const hero = V.heroVerse(g);
     // at the thaw the poem is read in one box, not two: the strip steps aside
     const franja = document.getElementById('caja-poema');
     if (franja) franja.classList.toggle('escondido', !!g.over);
@@ -915,7 +916,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       const ws = wordsOf(l);
       const themes = [...new Set(ws.map(themeOfWord))];
       const one = ws.length && themes.length === 1 ? themes[0] : null;
-      const plain = !!(one && ws.length && !/ stood in the frost|child of|never heard before|winter keeps/.test(l));
+      const plain = !!(one && ws.length && l !== hero && !/child of|never heard before|winter keeps/.test(l));
       const letters = ws.join('').length;
       if (plain) { lastBudget = letters; lastWords = ws.length; }
       // only a verse line carries a theme; the frost line, the born line and the
@@ -923,7 +924,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       const rotulo = rotuloDeVerso(l, g);
       const tag = plain ? '<span class="tema-verso">' + one + ' · ' + letters + '/16</span>'
         : (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '');
-      return '<div class="linea">' + tag + '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div></div>';
+      return '<div class="linea">' + tag + '<div class="verso' + (l === hero ? ' verso-helada' : '') + '">' + l + '</div></div>';
     }).join('');
     // while there are actions left, the verse still to be filled shows its budget
     const openVerse = lastWords < 3 && lastBudget < 16;
@@ -1186,7 +1187,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     if (g.poem.length) {
       const kept = [...new Set(g.poem)];
       const tesoroEl = $('tesoro');
-      // the hoard counts words, not copies, and a born word is worth double once:
+      // the hoard counts words, not copies, and a born word is worth three once:
       // the same rule the ending uses, so the panel never disagrees with it
       const bornHere = new Set(g.bloomRecords.filter(r => r.grafted).map(r => r.word));
       const hoardValue = kept.length + 2 * kept.filter(w => bornHere.has(w)).length;
@@ -1857,6 +1858,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     let tLines = wrap(e.title, tFont + 'px ' + MONO, inner);
     while (tLines.length > 2 && tFont > 40) { tFont -= 4; tLines = wrap(e.title, tFont + 'px ' + MONO, inner); }
     const subLines = e.subtitle ? wrap(e.subtitle, '28px ' + MONO, inner) : [];
+    const hero = e.hero || null;
     const statsLines = wrap(statsText, '28px ' + MONO, inner);
     const GAP = 30, TOP = 186, BOTTOM = 150, ROW = 176;
     const avail = H - BOTTOM - TOP;
@@ -1881,7 +1883,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     x.font = pFont + 'px ' + MONO;
     for (const l of pLines) {
       y += pFont * 1.45;
-      x.fillStyle = / stood in the frost/.test(l) ? '#8ac6d1' : '#a8e6a3';
+      x.fillStyle = l === hero ? '#8ac6d1' : '#a8e6a3';
       x.fillText(l, W / 2, y);
     }
     y += 18;
@@ -2077,6 +2079,7 @@ function guardarDeshielo(e) {
       value: e.value,
       bloomed: e.bloomed,
       grafts: e.grafts,
+      hero: e.hero || null,
       lines: e.lines.slice(),
     });
     localStorage.setItem(ESTANTE_KEY, JSON.stringify(list.slice(0, ESTANTE_MAX)));
@@ -2110,6 +2113,9 @@ function entradaValida(e) {
     grafts: num(e.grafts) || 0,
   };
   if (e.metric === 2) out.metric = 2;
+  // the hero verse travels with the entry, so a shelf read back from text keeps
+  // its FROST label without the line having to say "frost"
+  if (typeof e.hero === 'string' && lines.includes(e.hero)) out.hero = e.hero;
   if (e.themes && typeof e.themes === 'object' && !Array.isArray(e.themes)) {
     const themes = {};
     lines.forEach(l => { const t = e.themes[l]; if (typeof t === 'string' && t.length <= 20) themes[l] = t; });
@@ -2231,7 +2237,8 @@ function pintarEstante() {
       clave.className = 'poema-clave';
       clave.textContent = 'seed ' + e.code + ' · ' + e.title + ' · ' + e.bloomed + (e.bloomed === 1 ? ' bloom' : ' blooms') + ' · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + (e.metric === 2 ? '' : ' · kept under the old count');
       const versos = document.createElement('div');
-      versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + escapar(e.themes[l]) + '</span>' : '') + escapar(l) + '</div>').join('');
+      const hero = e.hero || (e.lines || []).find(l => / stood in the frost/.test(l)) || null;
+      versos.innerHTML = e.lines.map(l => '<div class="verso' + (l === hero ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + escapar(e.themes[l]) + '</span>' : '') + escapar(l) + '</div>').join('');
       // the words that come back are counted above the poem, never inside a
       // verse: the poem stays exactly as it was written and read
       const vueltas = palabrasQueVuelven(e, entries);
@@ -2327,7 +2334,9 @@ function keptLabel(e) {
 // a plain line, and its own name for the frost, born and closing lines
 function rotuloDeVerso(l, g) {
   // the frost, born and dead lines name themselves, whatever words they carry
-  if (/ stood in the frost/.test(l)) return 'frost';
+  // the hero verse is asked for, never read off its words: the line may say
+  // anything the frost did, and it is still the frost line
+  if (g && l === V.heroVerse(g)) return 'frost';
   if (/child of|never heard before/.test(l)) return 'born';
   if (/winter keeps/.test(l)) return 'lost';
   const ws = (l.match(/«[^»]+»/g) || []).map(x => x.slice(1, -1));
@@ -2367,7 +2376,7 @@ function mostrarFinal() {
     $('final-clave').textContent = e.bloomed ? 'the harvest, read aloud: every verse is a word that bloomed in your garden.' : 'nothing bloomed in fourteen nights; this is all the thaw can read.';
     $('final-poema').innerHTML = e.lines.map(l => {
       const rotulo = rotuloDeVerso(l, g);
-      return '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">'
+      return '<div class="verso' + (l === e.hero ? ' verso-helada' : '') + '">'
         + (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '') + l + '</div>';
     }).join('');
     [...$('final-poema').children].forEach((v, i) => { v.style.animationDelay = (i * 0.65) + 's'; });

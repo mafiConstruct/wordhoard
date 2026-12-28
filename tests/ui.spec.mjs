@@ -1454,8 +1454,9 @@ for (const scarred of [false,true]) {
     await page.click('#comenzar');
     await expect(page.locator('#tesoro .marcada')).toHaveCount(scarred?1:0);
     await page.click('#noche');
-    if(scarred) await expect(page.locator('#final-poema')).toContainText('stood in the frost');
-    else await expect(page.locator('#final-poema')).not.toContainText('stood in the frost');
+    // the line is found by structure now: it may say any of the frost forms
+    if(scarred) await expect(page.locator('#final-poema .verso-helada')).toHaveCount(1);
+    else await expect(page.locator('#final-poema .verso-helada')).toHaveCount(0);
     await expect(page.locator('#final-jardin .marcada')).toHaveCount(scarred?1:0);
     await page.waitForTimeout(2500);
     await page.screenshot({path:'/downloads/wh-scar-origin-'+scarred+'-fixture.png'});
@@ -2025,4 +2026,34 @@ test('a born word pays three, and the thaw says so', async ({ page }) => {
   expect(linea).toMatch(/^2 words kept · hoard value 4/);
   await page.click('#mas-final');
   await expect(page.locator('#final-detalle')).toContainText('counts a grafted word as three');
+});
+
+test('the FROST label follows the hero verse wherever its words go', async ({ page }) => {
+  await page.goto('/index.html');
+  // a scarred word that opened the morning after its bite: the line no longer
+  // says "stood in the frost", and the label still has to find it
+  await page.evaluate(() => {
+    const original = VERBO.endDay;
+    VERBO.endDay = state => {
+      if (state.day === VERBO.DAYS) {
+        state.poem = ['ember', 'ivy'];
+        state.bloomed = 2;
+        state.bloomRecords = [
+          { word: 'ember', grafted: false, scarred: true, biteNight: 3, night: 4, frost: 1 },
+          { word: 'ivy', grafted: false, scarred: false },
+        ];
+      }
+      return original(state);
+    };
+  });
+  await page.click('#comenzar');
+  for (let n = 0; n < 14; n++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.click('#noche');
+  }
+  const linea = page.locator('#final-poema .verso').filter({ hasText: 'was bitten and opened the next morning' });
+  await expect(linea).toHaveCount(1);
+  await expect(linea).toHaveClass(/verso-helada/);
+  await expect(linea.locator('.tema-verso')).toHaveText('frost');
+  await expect(page.locator('#final-poema')).not.toContainText('stood in the frost');
 });
