@@ -637,6 +637,18 @@ test('the last action of the night can be undone, once, and not past dawn', asyn
   await expect(page.locator('#deshacer')).toBeHidden();
 });
 
+test('planting past what the night can water warns before the loss', async ({ page }) => {
+  await begin(page, 'seed-warn1'); // a real pouch: several seeds
+  const beds = page.locator('#camas .cama');
+  for (let i = 0; i < 3; i++) {
+    await page.locator('#bolsa .semilla').first().click({ force: true });
+    await beds.nth(i).click();
+  }
+  await expect(page.locator('#acciones-restantes')).toHaveText('○○○');
+  await expect(page.locator('#guia')).toContainText('words without water');
+  await expect(page.locator('#guia')).toContainText('the dry ones will lose health');
+});
+
 test('the thaw poem rises verse by verse', async ({ page }) => {
   await beginWithSeed(page, 'lantern', false, 12); // day 12: bloom at 14, ending right after
   const bed = page.locator('#camas > .cama').first();

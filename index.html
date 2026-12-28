@@ -1320,6 +1320,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
           V.plantAt(g, i, semillaElegida); semillaElegida = g.pouch[0] || null; gastada = true;
           delete bloomEchoes[i]; delete witherEchoes[i]; delete graftEchoes[i]; // a fresh planting retires the echo
           if (semillaElegida) pista(semillaElegida); // keep the card on the selected seed
+          // the pouch is generous and the night is not: say it before the loss, not after
+          const secas = g.beds.filter(q => q && q.water <= 0).length;
+          if (secas > g.actions) notice = secas + ' words without water and ' + g.actions + ' action' + (g.actions === 1 ? '' : 's') + ' left tonight — the dry ones will lose health. end the night when you are done.';
         }
       }
     } else if (modo === 'regar') {
