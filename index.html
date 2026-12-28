@@ -292,6 +292,7 @@
   .marcada b { color: #9fd4e0 !important; }
   .marcada svg { filter: drop-shadow(0 0 4px #9fd4e077); }
   .verso-helada { color: #9fd4e0; font-style: italic; }
+  .poema .tema-verso { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #8fbf8f; margin-right: 9px; }
   .cama .planta.eco { filter: drop-shadow(0 0 7px #e8c87255); }
   .cama .palabra.eco-word { color: var(--amber); font-style: italic; }
   .cama .palabra.marchita-word { color: var(--dim); font-style: italic; }
@@ -1454,7 +1455,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
           if (salpicados.length) {
             const nombres = salpicados.map(n => g.beds[n].word);
             const amen = salpicados.filter(n => { const q = g.beds[n]; return !q.sheltered && g.forecast > 0 && V.frostDamage(g, q) > 0; });
-            notice = 'the damp reaches «' + nombres.join('», «') + '»' + (amen.length ? ' — wet now, the frost bites harder tonight.' : '.');
+            notice = 'the row drinks too: «' + nombres.join('», «') + '» ' + (nombres.length === 1 ? 'takes a sip' : 'take a sip') + (amen.length ? ' — wet now, the frost bites harder tonight.' : '.');
           }
         }
         else notice = 'this word and its neighbors already have water — no action spent.';
@@ -1908,6 +1909,7 @@ function guardarDeshielo(e) {
       at: ahora.toISOString(),
       local: ahora.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
       title: e.title,
+      themes: Object.fromEntries(e.lines.map(l => [l, temaDeVerso(l, g)])),
       metric: 2,
       value: e.value,
       bloomed: e.bloomed,
@@ -1969,7 +1971,7 @@ function pintarEstante() {
       clave.className = 'poema-clave';
       clave.textContent = 'seed ' + e.code + ' · ' + e.title + ' · ' + e.bloomed + (e.bloomed === 1 ? ' bloom' : ' blooms') + ' · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + (e.metric === 2 ? '' : ' · kept under the old count');
       const versos = document.createElement('div');
-      versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div>').join('');
+      versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + e.themes[l] + '</span>' : '') + l + '</div>').join('');
       poem.append(clave, versos);
       b.onclick = () => {
         const open = poem.hidden;
@@ -1991,6 +1993,20 @@ function keptLabel(e) {
   return kept + ' ' + (kept === 1 ? 'word' : 'words') + ' kept from ' + e.bloomed + ' ' + (e.bloomed === 1 ? 'bloom' : 'blooms');
 }
 
+// every verse carries the same name the strip uses while playing: the theme for
+// a plain line, and its own name for the frost, born and closing lines
+function temaDeVerso(l, g) {
+  if (/ stood in the frost/.test(l)) return 'frost';
+  if (/child of|never heard before/.test(l)) return 'born';
+  const ws = (l.match(/«[^»]+»/g) || []).map(x => x.slice(1, -1));
+  const themes = [...new Set(ws.map(w => {
+    const rec = (g.bloomRecords || []).find(r => r.word === w);
+    return rec && rec.theme ? rec.theme : V.themeOf(w, g);
+  }))];
+  if (ws.length && themes.length === 1) return themes[0];
+  return 'closing';
+}
+
 function mostrarFinal() {
     const e = g.ending;
     $('final-titulo').textContent = e.title;
@@ -1999,7 +2015,7 @@ function mostrarFinal() {
     // the poem the winter earned rises verse by verse, not as a dumped page
     // the key to the poem, at the moment of payoff: these words are your harvest
     $('final-clave').textContent = e.bloomed ? 'the harvest, read aloud: every verse is a word that bloomed in your garden.' : 'nothing bloomed in fourteen nights; this is all the thaw can read.';
-    $('final-poema').innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div>').join('');
+    $('final-poema').innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '"><span class="tema-verso">' + temaDeVerso(l, g) + '</span>' + l + '</div>').join('');
     [...$('final-poema').children].forEach((v, i) => { v.style.animationDelay = (i * 0.65) + 's'; });
     prepararLectura();
     // the thaw garden: what bloomed stands in flower, what winter keeps lies withered

@@ -791,7 +791,7 @@ test('watering next to a frost-threatened word warns that the damp deepens its b
   await expect(page.locator('#guia')).toContainText('wet, it would freeze harder tonight');
   await expect(beds.nth(1)).toHaveAttribute('aria-label', /watering it would also dampen «lantern» — wet, the frost would bite harder tonight/);
   await beds.nth(1).click(); // commit: crow drinks, lantern catches the splash
-  await expect(page.locator('#guia')).toContainText('the damp reaches «lantern» — wet now, the frost bites harder tonight.');
+  await expect(page.locator('#guia')).toContainText('the row drinks too: «lantern» takes a sip — wet now, the frost bites harder tonight.');
   await expect(beds.nth(0)).toHaveAttribute('aria-label', /frost threatens it tonight \(−3\)/);
 });
 
@@ -814,7 +814,7 @@ test('watering between words shares the damp with both neighbors (fixture)', asy
   await expect(page.locator('#guia')).toContainText('Its row neighbors catch a sip of the damp for free.');
   await expect(beds.nth(1)).toHaveAttribute('aria-label', /watering it would also dampen «moss», «bark»/);
   await beds.nth(1).click();
-  await expect(page.locator('#guia')).toContainText('the damp reaches «moss», «bark».');
+  await expect(page.locator('#guia')).toContainText('the row drinks too: «moss», «bark» take a sip.');
 });
 
 test('a word the frost takes is closed in by the cold at dawn', async ({ page }) => {
@@ -1553,7 +1553,11 @@ test('the poem panel shows the poem the thaw will print, line for line', async (
   await expect(page.locator('#pantalla-final')).toBeVisible();
   const text = sel => page.locator(sel).evaluateAll(els => els.map(e => e.textContent.trim()));
   const panel = await text('#poema-en-curso .verso');
-  const thaw = await text('#final-poema .verso');
+  // the thaw prints the verse with the theme tag the strip uses; the words must match
+  const thaw = await page.locator('#final-poema .verso').evaluateAll(els => els.map(e => {
+    const tag = e.querySelector('.tema-verso');
+    return tag ? e.textContent.replace(tag.textContent, '').trim() : e.textContent.trim();
+  }));
   expect(panel.length).toBeGreaterThan(0);
   expect(panel).toEqual(thaw);
 });
