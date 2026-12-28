@@ -379,7 +379,10 @@ header .datos #codigo { white-space: nowrap; }
 #estante { flex-basis: 100%; max-width: 560px; margin: 10px auto 0; text-align: left; }
 #estante-final { margin: 14px auto 0; max-width: 520px; text-align: left; }
 #estante h3, #estante-final h3 { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #86b58a; margin: 0 0 6px; }
-#estante .estante-lista, #estante-final .estante-lista { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; scrollbar-width: thin; }
+#estante .estante-lista, #estante-final .estante-lista { display: flex; flex-direction: column; gap: 4px; max-height: 190px;
+  overflow-y: auto; scrollbar-width: thin; padding-bottom: 6px; }
+#estante .estante-lista > *, #estante-final .estante-lista > * { flex: 0 0 auto; }
+#estante .estante-vaciar, #estante-final .estante-vaciar { display: block; margin-top: 14px; position: relative; z-index: 1; }
 #estante .deshielo, #estante-final .deshielo { display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left;
   background: rgba(168,230,163,.06); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
   color: #cfe6cf; font: inherit; font-size: 12px; cursor: pointer; }
@@ -387,6 +390,8 @@ header .datos #codigo { white-space: nowrap; }
 #estante .deshielo .fecha, #estante-final .deshielo .fecha { color: #86b58a; min-width: 88px; }
 #estante .deshielo .semilla, #estante-final .deshielo .semilla { color: var(--bright); }
 #estante .deshielo .titulo, #estante-final .deshielo .titulo { color: #9cc8a0; margin-left: auto; }
+.historial-semilla { font-size: 12px; color: #86b58a; margin-top: 6px; }
+#estante .poema-clave, #estante-final .poema-clave { font-size: 11px; color: #86b58a; margin-bottom: 4px; }
 #estante .poema-leido, #estante-final .poema-leido { border-left: 2px solid var(--line); margin: 2px 0 6px 10px; padding: 2px 0 2px 10px; font-size: 13px; line-height: 1.6; color: #cfe6cf; }
 #estante .poema-leido .verso, #estante-final .poema-leido .verso { margin-bottom: 2px; }
 #estante .poema-leido .verso-helada, #estante-final .poema-leido .verso-helada { color: var(--amber); }
@@ -439,7 +444,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   </header>
   <div id="cielo" aria-hidden="true"></div>
   <div class="franja-poema" id="caja-poema">
-    <span class="franja-titulo">the poem so far</span>
+    <span class="franja-titulo">the poem so far<span id="franja-historial"></span></span>
     <div class="poema" id="poema-en-curso"></div>
   </div>
   <main>
@@ -495,6 +500,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       <input id="entrada-siembra" placeholder="seed code (optional)">
       <button id="comenzar">begin</button>
     </div>
+    <div class="historial-semilla" id="historial-semilla" hidden></div>
     <div class="nota-inicio">press space or tap anywhere on the title to begin</div>
     <div class="pasos" aria-label="how to play">
       <div class="paso"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42V24"/><path d="M24 28c-8 0-11-6-11-11 7 0 11 4 11 11z"/><path d="M24 24c6 0 9-4 9-9-6 0-9 3-9 9z"/><path d="M12 42h24"/></svg><b>PLANT</b><span>tap a glowing bed.</span></div>
@@ -824,6 +830,11 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   // the poem being written: the same lines the thaw prints, read from the same
   // engine call, so what the player sees while playing is what the thaw says.
   function pintarPoemaEnCurso() {
+    const hist = document.getElementById('franja-historial');
+    if (hist && g) {
+      const h = historialDe(g.code);
+      hist.textContent = h ? ' · best ' + h.best : '';
+    }
     const caja = $('poema-en-curso');
     if (!caja || !g) return;
     if (!g.over && !g.poem.length) {
@@ -1660,6 +1671,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   });
   try { const qs = new URLSearchParams(location.search).get('seed'); if (qs) $('entrada-siembra').value = qs; } catch (_) {}
   $('entrada-siembra').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); empezar($('entrada-siembra').value); } });
+  $('entrada-siembra').addEventListener('input', pintarHistorialSemilla);
   // the poem is the payoff of the run; let the player take it with them
   $('copiar-poema').onclick = async () => {
     const e = g.ending, b = $('copiar-poema');
@@ -1817,7 +1829,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     }
     volver();
   };
-  $('otra-siembra').onclick = () => { $('pantalla-final').classList.add('escondido'); $('pantalla-inicio').classList.remove('escondido'); $('entrada-siembra').value = ''; $('entrada-siembra').focus(); pintarEstante(); };
+  $('otra-siembra').onclick = () => { $('pantalla-final').classList.add('escondido'); $('pantalla-inicio').classList.remove('escondido'); $('entrada-siembra').value = ''; $('entrada-siembra').focus(); pintarEstante(); pintarHistorialSemilla(); };
   $('repetir-siembra').onclick = () => empezar(g.code);
 
   // the thaw, read aloud: the same verses, one breath apart, and a way to stop
@@ -1904,6 +1916,23 @@ function vaciarEstante() {
   pintarEstante();
   return true;
 }
+function historialDe(code) {
+  const key = String(code || '').trim();
+  if (!key) return null;
+  const list = leerEstante().filter(e => e.code === key);
+  if (!list.length) return null;
+  return { count: list.length, best: Math.max.apply(null, list.map(e => e.value || 0)) };
+}
+function pintarHistorialSemilla() {
+  const caja = document.getElementById('historial-semilla');
+  const entrada = document.getElementById('entrada-siembra');
+  if (!caja || !entrada) return;
+  const h = historialDe(entrada.value);
+  if (!h) { caja.hidden = true; caja.textContent = ''; return; }
+  caja.hidden = false;
+  caja.textContent = h.count + (h.count === 1 ? ' thaw' : ' thaws') + ' from this seed · best ' + h.best;
+}
+
 function pintarEstante() {
   const entries = leerEstante();
   const hay = estanteDisponible();
@@ -2039,6 +2068,7 @@ function mostrarFinal() {
 
   // the shelf is painted before the first night, from what this browser kept
   pintarEstante();
+  pintarHistorialSemilla();
 })();
 </script>
 </body>
