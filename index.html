@@ -370,8 +370,14 @@ header .datos #codigo { white-space: nowrap; }
 #caja-poema .poema { display: block; height: 92px; overflow-y: auto;
   scrollbar-width: thin; padding-right: 4px; box-sizing: border-box; }
 @media (max-width: 420px) { #caja-poema .poema { height: 46px; } }
-#caja-poema .presupuesto { grid-column: 2; grid-row: 2; font-size: 10px; letter-spacing: .12em;
-  text-transform: uppercase; color: #8fbf8f; white-space: nowrap; padding-top: 4px; }
+#caja-poema .presupuesto { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap;
+  justify-content: space-between; gap: 2px 12px; font-size: 10px; letter-spacing: .12em;
+  text-transform: uppercase; color: #8fbf8f; padding-top: 4px; }
+#caja-poema #presupuesto-texto, #caja-poema #hoard-linea { white-space: nowrap; }
+#caja-poema #hoard-linea { margin-left: auto; }
+/* the poem scrolls with the fade as its only hint: no native bar over the text */
+#caja-poema .poema { scrollbar-width: none; }
+#caja-poema .poema::-webkit-scrollbar { width: 0; height: 0; }
 #caja-poema .presupuesto[hidden] { display: none; }
 #caja-poema .poema-fade { position: absolute; left: 0; right: 4px; bottom: 0; height: 18px;
   pointer-events: none; opacity: 0; transition: opacity .15s;
@@ -489,8 +495,12 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       <div class="poema" id="poema-en-curso"></div>
       <div class="poema-fade" aria-hidden="true"></div>
     </div>
-    <!-- the budget is a fixed line under the verses, never inside the scroll -->
-    <div class="presupuesto" id="presupuesto-verso" hidden></div>
+    <!-- the fixed line under the verses: the verse budget on the left, what the
+         hoard is worth on the right, both live and never inside the scroll -->
+    <div class="presupuesto" id="presupuesto-verso" hidden>
+      <span id="presupuesto-texto"></span>
+      <span id="hoard-linea"></span>
+    </div>
   </div>
   <main>
     <div id="camas"></div>
@@ -919,10 +929,24 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     // are set on every render, even the empty one, so the strip never changes
     // height because of what the poem happens to say
     const presupuesto = $('presupuesto-verso');
+    // the hoard is worth what the ending will say, counted the same way: the
+    // player should not have to scroll to find out what the run is worth
+    const valorHoard = () => {
+      const kept = [...new Set(g.poem)];
+      const bornHere = new Set((g.bloomRecords || []).filter(r => r.grafted).map(r => r.word));
+      return kept.length + 2 * kept.filter(w => bornHere.has(w)).length;
+    };
+    const lineaHoard = () => {
+      const v = valorHoard();
+      return v > 0 ? 'the hoard · value ' + v + (v < 8 ? ' · 8 sings' : '') : '';
+    };
     const fijarPresupuesto = (texto) => {
       if (!presupuesto) return;
-      presupuesto.hidden = !texto;
-      presupuesto.textContent = texto || '';
+      const hoard = lineaHoard();
+      const t = $('presupuesto-texto'), h = $('hoard-linea');
+      if (t) t.textContent = texto || '';
+      if (h) h.textContent = hoard;
+      presupuesto.hidden = !texto && !hoard;
     };
     const marcarCorte = () => {
       const franjaCaja = document.getElementById('caja-poema');
@@ -936,7 +960,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     };
     if (!g.over && !g.poem.length) {
       caja.innerHTML = '<div class="vacio">no flower yet: the poem starts with the first bloom.</div>';
-      fijarPresupuesto(g.actions > 0 ? 'next verse · 0/16' : '');
+      fijarPresupuesto(g.actions > 0 ? 'next verse · 0 of 16 letters' : '');
       marcarCorte();
       return;
     }
@@ -972,7 +996,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     // so the number the player is watching is always in the same place
     const openVerse = lastWords < 3 && lastBudget < 16;
     const abierto = !g.over && g.actions > 0;
-    fijarPresupuesto(abierto ? (openVerse ? 'verse · ' + lastBudget + '/16' : 'next verse · 0/16') : '');
+    fijarPresupuesto(abierto ? (openVerse ? lastBudget + ' of 16 letters' : 'next verse · 0 of 16 letters') : '');
     // the scroll always opens on the first line, and the fade appears only when
     // there is more below the four rows the strip reserves
     const antes = caja.dataset.lineas;

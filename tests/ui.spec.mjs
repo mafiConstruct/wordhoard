@@ -1598,7 +1598,7 @@ test('a plant names its theme before it blooms, and the verse shows it', async (
   }
   // and while actions remain, the verse still to be filled shows its budget
   // the budget line sits under the verses, fixed, and never scrolls with them
-  await expect(page.locator('#presupuesto-verso')).toHaveText(/^(verse · \d+\/16|next verse · 0\/16)$/);
+  await expect(page.locator('#presupuesto-texto')).toHaveText(/^(\d+ of 16 letters|next verse · 0 of 16 letters)$/);
 });
 
 test('the line that names the dead is tagged lost, at the thaw and in the strip', async ({ page }) => {
@@ -2150,7 +2150,7 @@ test('the poem strip cuts between rows, never through one, and the budget stays 
       alto: caja.clientHeight,
       mitad,
       fade: getComputedStyle(document.querySelector('#caja-poema .poema-fade')).opacity,
-      presupuesto: document.querySelector('#presupuesto-verso').textContent,
+      presupuesto: document.querySelector('#presupuesto-texto').textContent,
       fuera: !caja.contains(document.querySelector('#presupuesto-verso')),
       scrollTop: caja.scrollTop,
     };
@@ -2175,7 +2175,7 @@ test('the poem strip cuts between rows, never through one, and the budget stays 
   expect(largo.mitad).toBe(false);
   expect(largo.fade).toBe('1');
   expect(largo.fuera).toBe(true);
-  expect(largo.presupuesto).toMatch(/verse · \d+\/16|next verse · 0\/16/);
+  expect(largo.presupuesto).toMatch(/\d+ of 16 letters|next verse · 0 of 16 letters/);
   expect(largo.scrollTop).toBe(0);
   await page.goto('/index.html');
   await page.evaluate(() => {
@@ -2193,4 +2193,46 @@ test('the poem strip cuts between rows, never through one, and the budget stays 
   const corto = await medir();
   expect(corto.fade).toBe('0');
   expect(corto.mitad).toBe(false);
+});
+
+test('the hoard shows its value in the strip while the game is being played', async ({ page }) => {
+  // six flowers, no grafts: the same number the ending will print
+  const abrir = async (w, h) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('/index.html');
+    await page.evaluate(() => {
+      const original = VERBO.newGame;
+      VERBO.newGame = code => {
+        const state = original(code || 'hoard-line-fixture');
+        state.poem = ['ember', 'ivy', 'owl', 'elm', 'bark', 'salt'];
+        state.bloomed = 6;
+        state.bloomRecords = state.poem.map(word => ({ word, grafted: false }));
+        return state;
+      };
+    });
+    await page.click('#comenzar');
+    await page.waitForTimeout(300);
+  };
+  await abrir(1152, 720);
+  const linea = page.locator('#presupuesto-verso');
+  await expect(linea).toBeVisible();
+  await expect(page.locator('#hoard-linea')).toHaveText('the hoard · value 6 · 8 sings');
+  // the budget on the left, the hoard on the right, on one row, inside the fold
+  const caja = await linea.boundingBox();
+  const izq = await page.locator('#presupuesto-texto').boundingBox();
+  const der = await page.locator('#hoard-linea').boundingBox();
+  expect(izq.y).toBe(der.y);
+  expect(der.x).toBeGreaterThan(izq.x + 100);
+  expect(Math.round(caja.height)).toBeLessThan(30);
+  const acciones = await page.locator('#caja-acciones').boundingBox();
+  expect(acciones.y).toBeLessThan(720); // ACTIONS is above the fold while playing
+  const franja = await page.locator('#poema-en-curso').boundingBox();
+  expect(Math.round(franja.height)).toBe(92);
+  // a phone: it wraps to one more line and never overflows sideways
+  await abrir(375, 720);
+  await expect(page.locator('#hoard-linea')).toHaveText('the hoard · value 6 · 8 sings');
+  const desborde = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(desborde).toBeLessThanOrEqual(0);
+  const cajaMovil = await page.locator('#presupuesto-verso').boundingBox();
+  expect(Math.round(cajaMovil.height)).toBeLessThanOrEqual(30);
 });
