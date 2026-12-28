@@ -458,12 +458,13 @@
     state.over = true;
     const fams = new Set(state.poem.map(w => traits(w).fam)).size;
     // the hoard counts words, not copies: a word that blooms three times is one
-    // word. A born (grafted) word is worth double, once, because grafting spends
-    // two growing words and two actions to make it.
+    // word. A born (grafted) word is worth three, once: one for being a word and
+    // two for the pair and the actions it cost. That is what the graft panel
+    // promises, so grafting pays for itself instead of being a worse move.
     const distinct = [...new Set(state.poem)];
     const bornWords = [...new Set(state.bloomRecords.filter(r => r.grafted).map(r => r.word))].filter(w => distinct.includes(w));
     const born = bornWords.length;
-    const value = distinct.length + born;
+    const value = distinct.length + born * 2;
     let title;
     if (value >= 8) title = 'The hoard sings';
     else if (value >= 5) title = 'Just enough';

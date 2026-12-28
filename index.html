@@ -1189,7 +1189,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       // the hoard counts words, not copies, and a born word is worth double once:
       // the same rule the ending uses, so the panel never disagrees with it
       const bornHere = new Set(g.bloomRecords.filter(r => r.grafted).map(r => r.word));
-      const hoardValue = kept.length + kept.filter(w => bornHere.has(w)).length;
+      const hoardValue = kept.length + 2 * kept.filter(w => bornHere.has(w)).length;
       cajaTesoro.querySelector('h3').textContent = 'the hoard · value ' + hoardValue;
       tesoroEl.innerHTML = '';
       kept.forEach(w => {
@@ -1199,7 +1199,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         const word = document.createElement('b');
         const records = g.bloomRecords.filter(x => x.word === w);
         const blooms = records.length;
-        const contribution = 1 + (records.some(record => record.grafted) ? 1 : 0);
+        const contribution = 1 + (records.some(record => record.grafted) ? 2 : 0);
         word.textContent = '«' + w + '»';
         const value = document.createElement('small');
         value.style.cssText = 'color:#86b58a;font-size:11px;font-style:normal';
@@ -1773,7 +1773,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     if (e.subtitle) lines.push(e.subtitle);
     lines.push('', ...e.lines, '',
       'you survived ' + e.days + ' nights · ' + keptLabel(e) + ' · ' +
-      e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted double)' : ' grafted words, counted double)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : ''),
+      e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted as three)' : ' grafted words, counted as three)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : ''),
       'seed: ' + e.code + ' — WORDHOARD');
     const text = lines.join('\n');
     // clipboard API first (needs permission inside an iframe), then the old-school
@@ -2319,7 +2319,7 @@ function pintarEstante() {
 // the hoard counts words, not flowers: say how many words were kept out of how
 // many blooms, so four blooms of two words never reads as four words
 function keptLabel(e) {
-  const kept = e.value - e.born;
+  const kept = e.value - e.born * 2;
   return kept + ' ' + (kept === 1 ? 'word' : 'words') + ' kept from ' + e.bloomed + ' ' + (e.bloomed === 1 ? 'bloom' : 'blooms');
 }
 
@@ -2406,7 +2406,7 @@ function mostrarFinal() {
     }
     const stats = $('final-stats');
     const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
-    const guardadas = e.value - e.born;
+    const guardadas = e.value - e.born * 2;
     stats.textContent =
       guardadas + ' ' + (guardadas === 1 ? 'word' : 'words') + ' kept' +
       ' · hoard value ' + e.value + (e.value < 8 ? ' · the hoard sings at 8' : '');
@@ -2418,7 +2418,7 @@ function mostrarFinal() {
         'you survived ' + plural(e.days, 'night', 'nights') + ' · ' +
         plural(e.bloomed, 'bloom', 'blooms') + ' · ' + plural(e.lost, 'lost', 'lost') + ' · ' +
         plural(e.grafts, 'graft', 'grafts') + ' · diversity ' + e.diversity + '/4' +
-        (e.born ? ' · hoard value counts a grafted word twice: ' + plural(e.born, 'grafted word', 'grafted words') : '');
+        (e.born ? ' · hoard value counts a grafted word as three: ' + plural(e.born, 'grafted word', 'grafted words') : '');
     }
     // a player who never lit a row may not know a lamp covers three beds: say it
     // once, after the numbers, and never as a reproach

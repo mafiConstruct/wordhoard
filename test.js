@@ -236,16 +236,16 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   ok(r2 !== null && g.grafts === 1, 'two stems graft into a new word');
 }
 {
-  // hoard value counts distinct words, and a bloomed born word is worth double
+  // hoard value counts distinct words, and a bloomed born word is worth three
   const g = V.newGame('hoard-a');
   g.poem = ['ember', 'ivy', 'owl']; g.bloomRecords = g.poem.map(word=>({word,grafted:false})); g.vigorous = {}; V.finish(g);
   ok(g.ending.value === 3 && g.ending.born === 0, 'plain blooms count once');
   const h = V.newGame('hoard-b');
   h.poem = ['ember', 'ivy', 'owl']; h.vigorous = { ivy: true }; h.bloomRecords=h.poem.map(word=>({word,grafted:word==='ivy'})); V.finish(h);
-  ok(h.ending.born === 1 && h.ending.value === 4 && h.ending.bloomed === 0, 'one born bloom is worth double: 3 words + 1 born = 4');
+  ok(h.ending.born === 1 && h.ending.value === 5 && h.ending.bloomed === 0, 'one born bloom is worth three: 3 words + 2 for the born = 5');
   const k = V.newGame('hoard-c');
   k.poem = ['ember', 'ivy', 'owl', 'elm']; k.vigorous = { ivy: true, owl: true }; k.bloomRecords=k.poem.map(word=>({word,grafted:word==='ivy'||word==='owl'})); V.finish(k);
-  ok(k.ending.value === 6 && k.ending.title === 'Just enough', 'born blooms lift the title: 4 words + 2 born = 6 = Just enough');
+  ok(k.ending.value === 8 && k.ending.title === 'The hoard sings', 'born blooms lift the title: 4 words + 2 born x2 = 8 = The hoard sings');
   const dup = V.newGame('hoard-e');
   dup.poem = ['salt','salt','salt','salt','salt','salt']; dup.bloomRecords = dup.poem.map(word=>({word,grafted:false})); V.finish(dup);
   ok(dup.ending.value === 1 && dup.ending.title === 'Almost nothing', 'six blooms of one word are worth one word');
@@ -266,7 +266,7 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   g.over=false;oldPlant.stage=4;oldPlant.health=20;g.forecast=0;V.endDay(g);
   ok(g.bloomRecords.length===2&&!g.bloomRecords[1].grafted,'plain plant retains origin after same-name graft');
   g.over=false;V.plantAt(g,1,'salt');g.beds[1].stage=4;g.beds[1].health=20;g.forecast=0;V.endDay(g);V.finish(g);
-  ok(g.ending.value===2&&g.ending.born===1,'repeating one word cannot farm value: 1 distinct word + 1 born = 2');
+  ok(g.ending.value===3&&g.ending.born===1,'repeating one word cannot farm value: 1 distinct word + 2 for the born = 3');
   ok(g.ending.lines.some(line=>line.includes('child of «sap» and «silt»')), 'grafted bloom carries the parents actually planted');
   g.parents.salt=['elm','owl']; V.finish(g);
   ok(g.ending.lines.some(line=>line.includes('child of «sap» and «silt»')), 'later name metadata cannot rewrite recorded bloom parents');

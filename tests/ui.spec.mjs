@@ -1387,11 +1387,12 @@ test('hoard value adds repeated grafted and plain blooms without conflating name
     };
   });
   await page.click('#comenzar');
-  await expect(page.locator('#caja-tesoro h3')).toHaveText('the hoard · value 3');
+  // a born word is worth three: two distinct words + 2 for the one birth
+  await expect(page.locator('#caja-tesoro h3')).toHaveText('the hoard · value 4');
   await expect(page.locator('#tesoro .tesoro-flor')).toHaveCount(2);
-  await expect(page.locator('#tesoro .tesoro-flor').filter({hasText:'«lolt»'})).toContainText('2 blooms · 2 value');
+  await expect(page.locator('#tesoro .tesoro-flor').filter({hasText:'«lolt»'})).toContainText('2 blooms · 3 value');
   await expect(page.locator('#tesoro .tesoro-flor').filter({hasText:'«ash»'})).toContainText('1 value');
-  await expect(page.locator('#tesoro')).toHaveAttribute('aria-label', /3 blooms — hoard value 3/);
+  await expect(page.locator('#tesoro')).toHaveAttribute('aria-label', /3 blooms — hoard value 4/);
 });
 
 test('hoard keeps earlier plain salt at one after salt becomes a grafted name', async ({ page }) => {
@@ -1408,10 +1409,11 @@ test('hoard keeps earlier plain salt at one after salt becomes a grafted name', 
     };
   });
   await page.click('#comenzar');
-  // one spelling, one word kept, and one birth: 1 + 1 = 2, not 1 + 3
-  await expect(page.locator('#caja-tesoro h3')).toHaveText('the hoard · value 2');
+  // one spelling, one word kept, and one birth: 1 + 2 = 3, and the count never
+  // doubles for the second copy of the same name
+  await expect(page.locator('#caja-tesoro h3')).toHaveText('the hoard · value 3');
   await expect(page.locator('#tesoro .tesoro-flor')).toHaveCount(1);
-  await expect(page.locator('#tesoro small')).toHaveText('2 blooms · 2 value');
+  await expect(page.locator('#tesoro small')).toHaveText('2 blooms · 3 value');
   await page.screenshot({path:'/downloads/wh-salt-origin-fixture.png'});
 });
 
@@ -1995,4 +1997,32 @@ test('the thaw line keeps three things and more holds the rest, with nothing los
   expect(det).toMatch(/diversity \d\/4/);
   // the seed and the lamp hint stay on the line, where they were
   await expect(page.locator('#final-stats')).toContainText('seed: ledger-1');
+});
+
+test('a born word pays three, and the thaw says so', async ({ page }) => {
+  await page.goto('/index.html');
+  // fixture: one plain bloom and one born bloom, so the arithmetic is fixed
+  await page.evaluate(() => {
+    // the engine closes the run inside endDay, so the fixture lands the two
+    // blooms on the last night, just before that close
+    const original = VERBO.endDay;
+    VERBO.endDay = state => {
+      if (state.day === VERBO.DAYS) {
+        state.poem = ['ember', 'ivy'];
+        state.bloomed = 2;
+        state.bloomRecords = [{ word: 'ember', grafted: false }, { word: 'ivy', grafted: true }];
+      }
+      return original(state);
+    };
+  });
+  await page.click('#comenzar');
+  for (let n = 0; n < 14; n++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.click('#noche');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  const linea = (await page.locator('#final-stats').innerText()).split('\n')[0];
+  expect(linea).toMatch(/^2 words kept · hoard value 4/);
+  await page.click('#mas-final');
+  await expect(page.locator('#final-detalle')).toContainText('counts a grafted word as three');
 });
