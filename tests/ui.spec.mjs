@@ -286,11 +286,10 @@ test('thaw and another-seed screens keep keyboard focus out of the covered garde
   await begin(page, 'keyboard-thaw');
   for (let i = 0; i < 14; i++) await page.locator('#noche').press('Enter');
   await expect(page.locator('#pantalla-final')).toBeVisible();
-  await expect(page.locator('#copiar-poema')).toBeFocused();
+  await expect(page.locator('#repetir-siembra')).toBeFocused();
   await expect(page.locator('#app')).toHaveAttribute('inert', '');
-  await page.keyboard.press('Tab');
-  await expect(page.locator('#otra-siembra')).toBeFocused();
-  await page.keyboard.press('Enter');
+  await page.click('#mas-final');
+  await page.click('#otra-siembra');
   await expect(page.locator('#pantalla-inicio')).toBeVisible();
   await expect(page.locator('#entrada-siembra')).toBeFocused();
   await expect(page.locator('#app')).toHaveAttribute('inert', '');
@@ -395,10 +394,11 @@ test('legacy poem copy keeps focus on copy so Tab reaches another seed', async (
   await beginWithSeed(page, 'marrow', false, 14);
   await page.click('#noche');
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }));
+  await page.click('#mas-final');
   await page.click('#copiar-poema');
   await expect(page.locator('#copiar-poema')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.locator('#otra-siembra')).toBeFocused();
+  await expect(page.locator('#tarjeta-cosecha')).toBeFocused();
 });
 
 test('last-night empty-garden advice does not promise useful future wind', async ({ page }) => {
@@ -680,6 +680,7 @@ test('the thaw poem rises verse by verse', async ({ page }) => {
   expect(st).toMatch(/hoard value \d+/);
   expect(Number(/hoard value (\d+)/.exec(st)[1])).toBe(1 + (born ? Number(born[1]) : 0));
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.copiedPoem = text; } } }));
+  await page.click('#mas-final');
   await page.click('#copiar-poema');
   await expect(page.locator('#copiar-poema')).toContainText('copied');
   const copy = await page.evaluate(() => window.copiedPoem);
@@ -1660,4 +1661,59 @@ test('a pasted shelf never runs or inserts markup', async ({ page }) => {
   expect(await page.locator('#estante .estante-lista img').count()).toBe(0);
   expect(await page.locator('#estante .estante-lista b').count()).toBe(0);
   await expect(page.locator('#estante .estante-lista .semilla').first()).toContainText('<img src=x');
+});
+
+test('the paste panel closes when it is closed', async ({ page }) => {
+  await page.goto('/index.html');
+  const pegar = page.locator('#estante .estante-pegar');
+  await expect(pegar).toBeHidden();
+  await page.click('#estante .estante-traer');
+  await expect(pegar).toBeVisible();
+  await page.click('#estante .estante-traer');
+  await expect(pegar).toBeHidden();
+});
+
+test('a restore message stays after the shelf repaints', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'stay-one', at: '2026-12-28T10:00:00.000Z', local: '28 Dec, 10:00', title: 'Just enough', metric: 2, value: 5, bloomed: 5, grafts: 0, lines: ['«ivy»'] },
+    ]));
+  });
+  await page.reload();
+  await page.click('#estante .estante-traer');
+  await page.fill('#estante .estante-texto', 'WORDHOARD-SHELF-1\n[{"code":"stay-two","title":"Almost nothing","metric":2,"value":2,"bloomed":2,"grafts":0,"lines":["«bark»"],"at":"2026-12-28T11:00:00.000Z"}]');
+  await page.click('#estante .estante-restaurar');
+  await expect(page.locator('#estante .estante-aviso')).toHaveText('1 thaw restored');
+  // a repaint must not wipe it
+  await page.fill('#entrada-siembra', 'stay-one');
+  await page.click('#estante .estante-cuenta');
+  await page.waitForTimeout(300);
+  await expect(page.locator('#estante .estante-aviso')).toHaveText('1 thaw restored');
+});
+
+test('the thaw folds the shelf into one line and keeps three controls', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'fold-one', at: '2026-12-28T10:00:00.000Z', local: '28 Dec, 10:00', title: 'Just enough', metric: 2, value: 5, bloomed: 5, grafts: 0, lines: ['«ivy»'] },
+      { code: 'fold-two', at: '2026-12-28T11:00:00.000Z', local: '28 Dec, 11:00', title: 'The hoard sings', metric: 2, value: 8, bloomed: 8, grafts: 1, lines: ['«bark»'] },
+    ]));
+  });
+  await page.reload();
+  await page.click('#comenzar');
+  for (let i = 0; i < 14; i++) await page.locator('#noche').press('Enter');
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  const linea = page.locator('#estante-final .estante-linea');
+  await expect(linea).toContainText('your shelf');
+  await expect(linea).toContainText('3 thaws kept'); // the two seeded plus this run
+  await expect(page.locator('#estante-final .estante-cuerpo')).toBeHidden();
+  await expect(page.locator('#fila-final button:visible')).toHaveCount(3);
+  await expect(page.locator('#fila-mas')).toBeHidden();
+  await linea.click();
+  await expect(page.locator('#estante-final .estante-cuerpo')).toBeVisible();
+  await expect(linea).toContainText('close');
+  await page.click('#mas-final');
+  await expect(page.locator('#fila-mas')).toBeVisible();
+  await expect(page.locator('#copiar-poema')).toBeVisible();
 });

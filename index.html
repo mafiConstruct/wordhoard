@@ -395,6 +395,13 @@ header .datos #codigo { white-space: nowrap; }
   background: #0d1a12; color: var(--bright); border: 1px solid var(--line); border-radius: 4px; padding: 8px; resize: vertical; }
 #estante .estante-restaurar, #estante-final .estante-restaurar { align-self: flex-start; font-size: 12px; }
 #estante .estante-aviso2, #estante-final .estante-aviso2 { font-size: 11px; color: #9cc8a0; }
+#estante-final .estante-plegable { margin-top: 16px; }
+#estante-final .estante-linea { display: block; width: 100%; text-align: left; font-size: 12px; letter-spacing: .04em;
+  color: #86b58a; background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 2px; cursor: pointer; }
+#estante-final .estante-linea:hover, #estante-final .estante-linea:focus-visible { color: var(--bright); }
+#estante-final .estante-cuerpo { margin-top: 8px; }
+#estante-final .estante-cuerpo[hidden], #estante-final .estante-pegar[hidden], #estante-final .estante-aviso[hidden],
+#estante-final .estante-transfer[hidden], #fila-mas[hidden], #estante .estante-pegar[hidden] { display: none !important; }
 #estante .deshielo, #estante-final .deshielo { display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left;
   background: rgba(168,230,163,.06); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
   color: #cfe6cf; font: inherit; font-size: 12px; cursor: pointer; }
@@ -555,8 +562,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     <div class="sub" id="final-sub"></div>
     <div class="sub" id="final-clave"></div>
     <div class="poema" id="final-poema"></div>
-    <div id="estante-final">
-      <h3>the shelf <span class="estante-cuenta"></span></h3>
+    <div id="estante-final" class="estante-plegable">
+      <button type="button" class="estante-linea" aria-expanded="false" aria-controls="estante-cuerpo-final">your shelf · <span class="estante-cuenta"></span> · <span class="estante-abrir">open</span></button>
+      <div class="estante-cuerpo" id="estante-cuerpo-final" hidden>
       <div class="estante-aviso" hidden></div>
       <div class="estante-lista"></div>
       <div class="estante-transfer">
@@ -569,14 +577,18 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         <button type="button" class="estante-restaurar">restore</button>
       </div>
       <button type="button" class="estante-vaciar" hidden>empty the shelf</button>
+      </div>
     </div>
     <div id="final-jardin"></div>
     <div class="stats" id="final-stats"></div>
-    <div class="fila">
+    <div class="fila" id="fila-final">
       <button id="leer-poema" class="escondido" aria-pressed="false">read the poem</button>
-      <button id="copiar-poema">copy the poem</button>
-      <button id="otra-siembra">another seed</button>
       <button id="repetir-siembra">replay this seed</button>
+      <button id="mas-final" aria-expanded="false" aria-controls="fila-mas">more</button>
+    </div>
+    <div class="fila escondido" id="fila-mas">
+      <button id="otra-siembra">another seed</button>
+      <button id="copiar-poema">copy the poem</button>
       <button id="tarjeta-cosecha">share card</button>
     </div>
     <div id="tarjeta-caja" class="escondido">
@@ -1918,7 +1930,23 @@ function prepararLectura() {
 // the shelf: every thaw is kept in this browser, with its seed, its local date,
 // its ending and the poem it printed, so a night can be read again
 const ESTANTE_KEY = 'wordhoard.thaws';
+let estanteAviso = '';
 const ESTANTE_MAX = 50;
+// the thaw is an ending again: the shelf folds into one line and the extra
+// controls wait behind more
+function plegarEstante(abrir) {
+  const caja = document.getElementById('estante-final');
+  if (!caja) return;
+  const linea = caja.querySelector('.estante-linea');
+  const cuerpo = caja.querySelector('.estante-cuerpo');
+  if (!linea || !cuerpo) return;
+  const open = abrir === undefined ? cuerpo.hidden : abrir;
+  cuerpo.hidden = !open;
+  linea.setAttribute('aria-expanded', String(open));
+  const marca = linea.querySelector('.estante-abrir');
+  if (marca) marca.textContent = open ? 'close' : 'open';
+}
+
 function estanteDisponible() {
   try { localStorage.setItem('wordhoard.probe', '1'); localStorage.removeItem('wordhoard.probe'); return true; }
   catch (_) { return false; }
@@ -2045,8 +2073,9 @@ function pintarEstante() {
     caja.classList.toggle('escondido', !hay);
     cuenta.textContent = entries.length === 0 ? 'no thaws kept yet'
       : entries.length === 1 ? '1 thaw kept' : entries.length + ' thaws kept';
-    aviso.textContent = hay ? '' : 'this browser keeps no shelf (private mode or a file opened from disk); the game still plays.';
-    aviso.hidden = hay;
+    // a restore message stays until the next shelf action, not for a few seconds
+    aviso.textContent = hay ? estanteAviso : 'this browser keeps no shelf (private mode or a file opened from disk); the game still plays.';
+    aviso.hidden = hay ? !estanteAviso : false;
     lista.innerHTML = '';
     entries.forEach((e, i) => {
       const b = document.createElement('button');
@@ -2087,6 +2116,7 @@ function pintarEstante() {
         }
         vaciar.dataset.armado = '';
         vaciar.textContent = 'empty the shelf';
+        estanteAviso = '';
         vaciarEstante();
       };
     }
@@ -2123,15 +2153,13 @@ function pintarEstante() {
     if (restaurar && texto && pegar) {
       restaurar.onclick = () => {
         const res = restaurarEstante(texto.value);
-        const aviso = caja.querySelector('.estante-aviso');
-        if (!aviso) return;
-        aviso.hidden = false;
-        if (!res.ok) { aviso.textContent = res.why; return; }
-        aviso.textContent = res.added + (res.added === 1 ? ' thaw restored' : ' thaws restored')
+        if (!res.ok) { estanteAviso = res.why; pintarEstante(); return; }
+        estanteAviso = res.added + (res.added === 1 ? ' thaw restored' : ' thaws restored')
           + (res.already ? ' · ' + res.already + ' already here' : '')
           + (res.rejected ? ' · ' + res.rejected + ' could not be read' : '');
         texto.value = '';
         pegar.hidden = true;
+        pintarEstante();
       };
     }
   });
@@ -2160,6 +2188,22 @@ function temaDeVerso(l, g) {
 }
 
 function mostrarFinal() {
+  const mas = document.getElementById('mas-final');
+  const filaMas = document.getElementById('fila-mas');
+  if (mas && filaMas && !mas.dataset.listo) {
+    mas.dataset.listo = '1';
+    mas.onclick = () => {
+      const open = filaMas.classList.contains('escondido');
+      filaMas.classList.toggle('escondido', !open);
+      mas.setAttribute('aria-expanded', String(open));
+      mas.textContent = open ? 'less' : 'more';
+    };
+  }
+  const lineaEstante = document.querySelector('#estante-final .estante-linea');
+  if (lineaEstante && !lineaEstante.dataset.listo) {
+    lineaEstante.dataset.listo = '1';
+    lineaEstante.onclick = () => plegarEstante();
+  }
     const e = g.ending;
     $('final-titulo').textContent = e.title;
     const fs = $('final-sub');
@@ -2213,7 +2257,8 @@ function mostrarFinal() {
     pintarEstante();
     $('pantalla-final').classList.remove('escondido');
     $('app').inert = true;
-    $('copiar-poema').focus({ preventScroll: true });
+    // the thaw lands on its first control, not on a button hidden behind more
+    $('repetir-siembra').focus({ preventScroll: true });
   }
 
   const escrito = new Set();
