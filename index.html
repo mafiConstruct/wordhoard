@@ -416,6 +416,8 @@ header .datos #codigo { white-space: nowrap; }
 #estante .poema-leido .verso, #estante-final .poema-leido .verso { margin-bottom: 2px; }
 #estante .poema-leido .verso-helada, #estante-final .poema-leido .verso-helada { color: var(--amber); }
 #pantalla-inicio .tarjeta { cursor: pointer; }
+#saludo-estante { margin: 10px 0 0; font-size: 12px; letter-spacing: .04em; color: #86b58a; }
+#saludo-estante[hidden] { display: none !important; }
 #pantalla-inicio details, #pantalla-inicio input { cursor: auto; }
 #ilustracion-inicio .trazo { fill: none; stroke: #86b58a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #ilustracion-inicio .brote { stroke: #d7ffd2; stroke-dasharray: 120; stroke-dashoffset: 120; animation: crecer-brote 2.6s ease-out .8s forwards; }
@@ -516,6 +518,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       Tend them: they are the only thing that grows here.
     </p>
     <div id="muestra-inicio" aria-hidden="true"></div>
+    <p id="saludo-estante" class="saludo-estante" hidden></p>
     <div class="fila" id="fila-inicio">
       <input id="entrada-siembra" placeholder="seed code (optional)">
       <button id="comenzar">begin</button>
@@ -2029,6 +2032,7 @@ function restaurarEstante(raw) {
   try { localStorage.setItem(ESTANTE_KEY, JSON.stringify(list.slice(0, ESTANTE_MAX))); } catch (_) {}
   pintarEstante();
   pintarHistorialSemilla();
+  pintarSaludoEstante();
   return { ok: true, added, already, rejected };
 }
 
@@ -2039,6 +2043,18 @@ function vaciarEstante() {
   pintarEstante();
   return true;
 }
+// a player who comes back is greeted with what this browser already kept: the
+// count of thaws and the best hoard among them. Nothing new is stored for it.
+function pintarSaludoEstante() {
+  const linea = document.getElementById('saludo-estante');
+  if (!linea) return;
+  const list = leerEstante().filter(e => e.metric === 2);
+  if (!list.length) { linea.hidden = true; linea.textContent = ''; return; }
+  const best = Math.max.apply(null, list.map(e => e.value || 0));
+  linea.hidden = false;
+  linea.textContent = list.length + (list.length === 1 ? ' thaw kept' : ' thaws kept') + ' · best ' + best;
+}
+
 function historialDe(code) {
   const key = String(code || '').trim();
   if (!key) return null;
@@ -2100,6 +2116,7 @@ function pintarEstante() {
     });
     lista.hidden = entries.length === 0;
     lista.classList.toggle('cortada', lista.scrollHeight > lista.clientHeight + 1);
+    pintarSaludoEstante();
     const vaciar = caja.querySelector('.estante-vaciar');
     if (vaciar) {
       vaciar.hidden = entries.length === 0;
