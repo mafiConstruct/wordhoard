@@ -476,16 +476,8 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   <main>
     <div id="camas"></div>
     <div id="lateral">
-      <div id="guia" tabindex="0" aria-label="garden guidance, scroll for more if needed"></div>
-      <div class="caja" id="bolsa">
-        <h3>seed pouch <span style="font-weight:normal;font-size:11px;color:#86b58a">(watered nights to bloom · thirst 0-2 · frost shield 0-3)</span></h3>
-        <div id="semillas"></div>
-        <div id="pista">choose a seed to know it.</div>
-      </div>
-      <div class="caja escondido" id="caja-tesoro">
-        <h3>the hoard</h3>
-        <div id="tesoro"></div>
-      </div>
+      <!-- the buttons stay put: the hint, the pouch and the hoard grow below
+           them, so a longer sentence never moves the button under your finger -->
       <div class="caja" id="caja-acciones">
         <h3>actions</h3>
         <div id="acciones">
@@ -498,6 +490,16 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
           <button id="noche">end the night →</button>
           <button id="deshacer" class="escondido" aria-pressed="false">undo</button>
         </div>
+      </div>
+      <div id="guia" tabindex="0" aria-label="garden guidance, scroll for more if needed"></div>
+      <div class="caja" id="bolsa">
+        <h3>seed pouch <span style="font-weight:normal;font-size:11px;color:#86b58a">(watered nights to bloom · thirst 0-2 · frost shield 0-3)</span></h3>
+        <div id="semillas"></div>
+        <div id="pista">choose a seed to know it.</div>
+      </div>
+      <div class="caja escondido" id="caja-tesoro">
+        <h3>the hoard</h3>
+        <div id="tesoro"></div>
       </div>
       <div class="caja" id="caja-registro">
         <h3>log</h3>

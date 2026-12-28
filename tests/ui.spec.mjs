@@ -2057,3 +2057,38 @@ test('the FROST label follows the hero verse wherever its words go', async ({ pa
   await expect(linea.locator('.tema-verso')).toHaveText('frost');
   await expect(page.locator('#final-poema')).not.toContainText('stood in the frost');
 });
+
+test('the action buttons do not move: night 1, night 10 and a four-line hint', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto('/index.html');
+  await page.fill('#entrada-siembra', 'seed-2xk5l0');
+  await page.click('#comenzar');
+  const botones = ['plantar', 'regar', 'luz', 'abrigar', 'injertar', 'podar'];
+  const rects = async () => {
+    const out = {};
+    for (const m of botones) out[m] = await page.locator('#acciones button[data-modo="' + m + '"]').boundingBox();
+    out.noche = await page.locator('#noche').boundingBox();
+    return out;
+  };
+  const primero = await rects();
+  // the hint grows from one line to four without moving a button
+  for (const lineas of [1, 2, 3, 4]) {
+    await page.evaluate(n => {
+      const g = document.querySelector('#guia');
+      g.textContent = Array.from({ length: n }, (_, i) => 'a line of advice number ' + (i + 1)).join('\n');
+    }, lineas);
+    expect(await rects()).toEqual(primero);
+  }
+  // and ten nights of play, with the pouch, the hint and the hoard changing,
+  // leave them where they were
+  const bed = page.locator('#camas > .cama').first();
+  await bed.click();
+  for (let n = 0; n < 9; n++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.click('#acciones button[data-modo="regar"]');
+    await page.locator('#camas > .cama').first().click();
+    await page.click('#noche');
+  }
+  expect(await page.locator('#dia').textContent()).not.toBe('1');
+  expect(await rects()).toEqual(primero);
+});

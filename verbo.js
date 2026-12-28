@@ -401,9 +401,9 @@
     for (const x of state.poem) if (!kept.includes(x)) kept.push(x);
     // the garden's shape first: a word the frost left alone is a different
     // story from one that opened the morning after its bite
-    if (kept.length === 1) return w + ' was the only word the frost left standing.';
+    if (kept.length === 1) return w + ' was the only word left standing.';
     if (rec.biteNight && rec.night === rec.biteNight + 1) return w + ' was bitten and opened the next morning.';
-    if ((rec.frost || 0) >= 2) return w + ' took a hard bite of the frost and lived.';
+    if ((rec.frost || 0) >= 2) return w + ' took a hard bite from the frost and lived.';
     if (rec.sheltered) return w + ' spent the cold night under glass and lived.';
     if (rec.dry) return w + ' went thirsty and cold and still opened.';
     if (rec.wet) return w + ' froze with the water still on it and lived.';
