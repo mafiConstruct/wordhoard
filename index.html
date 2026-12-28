@@ -356,7 +356,9 @@ header .datos b { color: var(--bright); }
 #caja-poema.franja-poema { display: flex; gap: 12px; align-items: baseline; padding: 6px 14px 8px;
   border-bottom: 1px solid var(--line); background: #0c120ccc; }
 #caja-poema .franja-titulo { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #86b58a; white-space: nowrap; }
-#caja-poema .poema { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+#caja-poema .poema { display: flex; flex-wrap: wrap; gap: 4px 16px;
+  max-height: 62px; overflow-y: auto; }
+@media (max-width: 420px) { #caja-poema .poema { max-height: 46px; } }
 #caja-poema .poema { font-size: 13px; line-height: 1.6; color: #cfe6cf; }
 #caja-poema .poema .verso { margin-bottom: 2px; }
 #caja-poema .poema .verso-helada { color: var(--amber); }
@@ -796,6 +798,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       return;
     }
     const lines = g.over && g.ending ? g.ending.lines : V.composePoem(g);
+    // at the thaw the poem is read in one box, not two: the strip steps aside
+    const franja = document.getElementById('caja-poema');
+    if (franja) franja.classList.toggle('escondido', !!g.over);
     caja.innerHTML = lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div>').join('');
   }
 
