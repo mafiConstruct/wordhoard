@@ -207,7 +207,9 @@ test('vigorous seed head start agrees across card and late-night planting glow',
   await expect(page.locator('#pista')).not.toContainText('too late');
   await expect(page.locator('.cama.objetivo')).toHaveCount(9);
   await page.locator('.cama').first().click();
-  // Inspect the planted child, whose progress already includes that same head start.
+  // Planting a threatened word arms shelter, so arm plant first: with the pouch
+  // empty that button is the inspect mode and opens the planted word's card.
+  await page.click('button[data-modo="plantar"]');
   await page.locator('.cama').first().click();
   await expect(page.locator('#pista')).toContainText('6 more watered nights (2 with light every night)');
 });

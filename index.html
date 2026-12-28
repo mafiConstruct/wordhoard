@@ -999,8 +999,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       const m = b.dataset.modo;
       b.classList.toggle('activo', modo === m);
       b.setAttribute('aria-pressed', String(modo === m));
+      // with an empty pouch, plant is still the way to open a planted word's
+      // card: keep it armed as the inspect mode instead of greying it out
       b.disabled = g.over || g.actions <= 0 || (m === 'injertar' && g.actions < 2) ||
-        (m === 'plantar' && !g.pouch.length);
+        (m === 'plantar' && !g.pouch.length && !g.beds.some(Boolean));
       if (m === 'injertar') {
         if (modo === 'injertar' && injertoSel.length === 2 && g.beds[injertoSel[0]] && g.beds[injertoSel[1]]) {
           b.textContent = 'graft «' + V.blend(g.beds[injertoSel[0]].word, g.beds[injertoSel[1]].word) + '» (2) →';
@@ -1283,13 +1285,14 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     if (g.over) return;
     const p = g.beds[i];
     let notice = null;
+    let gastada = false; // did this click spend an action?
     if (modo === 'plantar') {
       if (p) { pista(p.word, p); render(); return; } // inspecting a planted word: what does it need, how close is it
       if (!semillaElegida) { semillaElegida = g.pouch[0]; if (!semillaElegida) return; }
       if (g.pouch.includes(semillaElegida) && g.actions > 0) {
         if (camaCongelada(i)) notice = 'this bed lies frozen from the frost — it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') + '; nothing takes root in it yet. no action spent.';
         else {
-          V.plantAt(g, i, semillaElegida); semillaElegida = g.pouch[0] || null;
+          V.plantAt(g, i, semillaElegida); semillaElegida = g.pouch[0] || null; gastada = true;
           delete bloomEchoes[i]; delete witherEchoes[i]; delete graftEchoes[i]; // a fresh planting retires the echo
           if (semillaElegida) pista(semillaElegida); // keep the card on the selected seed
         }
@@ -1301,7 +1304,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         if (p.water < cap || thirstyNeighbor) {
           const row = Math.floor(i / 3);
           const salpicados = [i - 1, i + 1].filter(n => n >= 0 && n < V.BEDS && Math.floor(n / 3) === row && g.beds[n] && g.beds[n].water < 1);
-          V.water(g, i); gotaReciente = i;
+          V.water(g, i); gotaReciente = i; gastada = true;
           // name the splash, so its cost and its gift are both learned
           if (salpicados.length) {
             const nombres = salpicados.map(n => g.beds[n].word);
@@ -1317,7 +1320,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         const rowBeds = g.beds.slice(row, row + 3);
         const helps = rowBeds.some(q => q && !q.lit && V.plantTheme(q, g) !== 'night');
         if (helps) {
-          V.light(g, i); lamparaReciente = i;
+          V.light(g, i); lamparaReciente = i; gastada = true;
           // say what the lamp actually bought, so a wasted lamp teaches
           const gains = rowBeds.filter(q => q && q.lit && q.water > 0 && V.plantTheme(q, g) !== 'night');
           const fed = gains.filter(q => V.plantTheme(q, g) === 'flame');
@@ -1333,7 +1336,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       }
     } else if (modo === 'abrigar') {
       if (p && g.actions > 0) {
-        if (!p.sheltered && V.frostDamage(g, p) > 0) V.shelter(g, i);
+        if (!p.sheltered && V.frostDamage(g, p) > 0) { V.shelter(g, i); gastada = true; }
         else notice = 'this word is already safe from tonight\'s frost — no action spent.';
       }
     } else if (modo === 'injertar') {
@@ -1349,6 +1352,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     render();
     if (gotaReciente !== null) { soltarGota(gotaReciente); gotaReciente = null; }
     if (lamparaReciente !== null) { soltarLampara(lamparaReciente); lamparaReciente = null; }
+    // a click that spent nothing still teaches: the tapped word opens its card,
+    // so "click a planted word to inspect it" is true in every armed mode
+    if (p && !gastada && modo !== 'injertar') pista(p.word, p);
     if (notice) $('guia').textContent = notice;
     else seguirGuia();
   }
