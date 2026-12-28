@@ -329,6 +329,8 @@ button, .overlay input { min-height: 44px; }
 #registro { font-size: 13px; }
 header .datos { color: #9cc8a0; font-size: 14px; }
 header .datos b { color: var(--bright); }
+header .datos { overflow-wrap: normal; }
+header .datos #codigo { white-space: nowrap; }
 .caja h3 { color: #9cc8a0; font-size: 13px; }
 /* F: bigger beds and plants */
 .cama { min-height: 210px; }
@@ -341,7 +343,7 @@ header .datos b { color: var(--bright); }
   -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); margin-bottom: 4px; }
 .cama .palabra.eco-word { color: #f0d890; }
 .cama .palabra.marchita-word { color: #a9b3a4; }
-.cama .palabra.escribe { animation: escribir-cristal 1.4s steps(var(--n, 6), end) both; }
+.cama .palabra.escribe { animation: escribir-cristal .8s steps(var(--n, 6), end) both; }
 @keyframes escribir-cristal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .cama .palabra.escribe { animation: none; } }
 /* D: opaque ending, one screen, no confetti */
@@ -353,6 +355,12 @@ header .datos b { color: var(--bright); }
 #pantalla-final #final-jardin { margin: 0 0 10px; gap: 6px 12px; }
 #pantalla-final #final-jardin .final-flor svg, #pantalla-final #final-jardin .final-marchita svg { width: 30px; height: 40px; }
 #pantalla-final .stats { font-size: 12px; line-height: 1.55; margin-bottom: 8px; color: #9cc8a0; }
+#caja-poema.franja-poema { display: flex; gap: 12px; align-items: baseline; padding: 6px 14px 8px;
+  border-bottom: 1px solid var(--line); background: #0c120ccc; }
+#caja-poema .franja-titulo { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #86b58a; white-space: nowrap; }
+#caja-poema .poema { display: flex; flex-wrap: wrap; gap: 4px 16px;
+  max-height: 62px; overflow-y: auto; }
+@media (max-width: 420px) { #caja-poema .poema { max-height: 46px; } }
 #caja-poema .poema { font-size: 13px; line-height: 1.6; color: #cfe6cf; }
 #caja-poema .poema .verso { margin-bottom: 2px; }
 #caja-poema .poema .verso-helada { color: var(--amber); }
@@ -411,6 +419,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     </span>
   </header>
   <div id="cielo" aria-hidden="true"></div>
+  <div class="franja-poema" id="caja-poema">
+    <span class="franja-titulo">the poem so far</span>
+    <div class="poema" id="poema-en-curso"></div>
+  </div>
   <main>
     <div id="camas"></div>
     <div id="lateral">
@@ -436,10 +448,6 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
           <button id="noche">end the night →</button>
           <button id="deshacer" class="escondido" aria-pressed="false">undo</button>
         </div>
-      </div>
-      <div class="caja" id="caja-poema">
-        <h3>the poem so far</h3>
-        <div class="poema" id="poema-en-curso"></div>
       </div>
       <div class="caja" id="caja-registro">
         <h3>log</h3>
@@ -792,6 +800,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       return;
     }
     const lines = g.over && g.ending ? g.ending.lines : V.composePoem(g);
+    // at the thaw the poem is read in one box, not two: the strip steps aside
+    const franja = document.getElementById('caja-poema');
+    if (franja) franja.classList.toggle('escondido', !!g.over);
     caja.innerHTML = lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div>').join('');
   }
 
