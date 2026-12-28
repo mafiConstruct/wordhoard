@@ -1816,3 +1816,38 @@ test('a run that lit a row is not told about the lamp', async ({ page }) => {
   await expect(page.locator('#pantalla-final')).toBeVisible();
   await expect(page.locator('#final-stats .pista-lampara')).toHaveCount(0);
 });
+
+test('the start greets a returning player with what this browser kept', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await page.goto('/index.html');
+  await expect(page.locator('#saludo-estante')).toBeHidden();
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'g1', at: '2026-12-28T10:00:00.000Z', local: '28 Dec, 10:00', title: 'Just enough', metric: 2, value: 5, bloomed: 5, grafts: 0, lines: ['«ivy»'] },
+      { code: 'g2', at: '2026-12-28T11:00:00.000Z', local: '28 Dec, 11:00', title: 'The hoard sings', metric: 2, value: 8, bloomed: 8, grafts: 1, lines: ['«bark»'] },
+    ]));
+  });
+  await page.reload();
+  const saludo = page.locator('#saludo-estante');
+  await expect(saludo).toBeVisible();
+  await expect(saludo).toHaveText('2 thaws kept · best 8');
+  // it is there without touching anything, and begin is still on screen
+  await expect(page.locator('#entrada-siembra')).toHaveValue('');
+  const begin = await page.locator('#comenzar').boundingBox();
+  expect(begin.y + begin.height).toBeLessThanOrEqual(720);
+  // the count follows the shelf when it changes
+  await page.evaluate(() => localStorage.setItem('wordhoard.thaws', '[]'));
+  await page.reload();
+  await expect(saludo).toBeHidden();
+});
+
+test('one thaw is greeted in the singular', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 's1', at: '2026-12-28T10:00:00.000Z', local: '28 Dec, 10:00', title: 'Just enough', metric: 2, value: 6, bloomed: 6, grafts: 0, lines: ['«ivy»'] },
+    ]));
+  });
+  await page.reload();
+  await expect(page.locator('#saludo-estante')).toHaveText('1 thaw kept · best 6');
+});
