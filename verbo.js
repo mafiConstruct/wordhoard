@@ -377,6 +377,18 @@
     return lines;
   }
 
+  // cutting a word that will not make it: the bed comes free, the word is gone,
+  // and the poem never gets to quote it. The price is the action, and the word.
+  function prune(state, bed) {
+    const p = state.beds[bed];
+    if (!p) return null;
+    state.beds[bed] = null;
+    state.actions--;
+    state.pruned = (state.pruned || []).concat([p.word]);
+    say(state, 'you cut «' + p.word + '» out of the garden: the bed is free, and nothing of it reaches the poem.');
+    return p.word;
+  }
+
   function finish(state) {
     state.over = true;
     const fams = new Set(state.poem.map(w => traits(w).fam)).size;
@@ -409,7 +421,7 @@
   }
 
   return {
-    newGame, endDay, plantAt, water, light, shelter, graft, finish, stageCost,
+    newGame, endDay, plantAt, water, light, shelter, graft, prune, finish, stageCost,
     traits, blend, familyOf, themeOf, plantTheme, composePoem, aliveCount, frostDamage,
     LEXICON, RARE, THEME_MAP, STAGES, BEDS, DAYS, ACTIONS_PER_DAY, frostFor, dealSky,
     mulberry32, hashStr,
