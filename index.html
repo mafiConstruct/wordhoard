@@ -293,6 +293,7 @@
   .marcada svg { filter: drop-shadow(0 0 4px #9fd4e077); }
   .verso-helada { color: #9fd4e0; font-style: italic; }
   .poema .tema-verso { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #8fbf8f; margin-right: 9px; }
+  .stats .pista-lampara { margin-top: 6px; color: #86b58a; font-style: italic; }
   .cama .planta.eco { filter: drop-shadow(0 0 7px #e8c87255); }
   .cama .palabra.eco-word { color: var(--amber); font-style: italic; }
   .cama .palabra.marchita-word { color: var(--dim); font-style: italic; }
@@ -894,23 +895,20 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       const rec = (g.bloomRecords || []).find(r => r.word === w);
       return rec && rec.theme ? rec.theme : V.themeOf(w, g);
     };
-    const special = l => / stood in the frost/.test(l) ? 'frost'
-      : /child of|never heard before/.test(l) ? 'born'
-      : /winter keeps/.test(l) ? 'lost'
-      : 'closing';
     let lastBudget = 0;
     let lastWords = 0;
     const html = lines.map(l => {
       const ws = wordsOf(l);
       const themes = [...new Set(ws.map(themeOfWord))];
       const one = ws.length && themes.length === 1 ? themes[0] : null;
-      const plain = !!(one && !/ stood in the frost|child of|never heard before|winter keeps/.test(l));
+      const plain = !!(one && ws.length && !/ stood in the frost|child of|never heard before|winter keeps/.test(l));
       const letters = ws.join('').length;
       if (plain) { lastBudget = letters; lastWords = ws.length; }
       // only a verse line carries a theme; the frost line, the born line and the
       // closing line name themselves instead of borrowing a theme
+      const rotulo = rotuloDeVerso(l, g);
       const tag = plain ? '<span class="tema-verso">' + one + ' · ' + letters + '/16</span>'
-        : '<span class="tema-verso">' + special(l) + '</span>';
+        : (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '');
       return '<div class="linea">' + tag + '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div></div>';
     }).join('');
     // while there are actions left, the verse still to be filled shows its budget
@@ -1964,7 +1962,7 @@ function guardarDeshielo(e) {
       at: ahora.toISOString(),
       local: ahora.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
       title: e.title,
-      themes: Object.fromEntries(e.lines.map(l => [l, temaDeVerso(l, g)])),
+      themes: Object.fromEntries(e.lines.map(l => [l, rotuloDeVerso(l, g)]).filter(([, t]) => t)),
       metric: 2,
       value: e.value,
       bloomed: e.bloomed,
@@ -2174,17 +2172,20 @@ function keptLabel(e) {
 
 // every verse carries the same name the strip uses while playing: the theme for
 // a plain line, and its own name for the frost, born and closing lines
-function temaDeVerso(l, g) {
+function rotuloDeVerso(l, g) {
+  // the frost, born and dead lines name themselves, whatever words they carry
   if (/ stood in the frost/.test(l)) return 'frost';
   if (/child of|never heard before/.test(l)) return 'born';
   if (/winter keeps/.test(l)) return 'lost';
   const ws = (l.match(/«[^»]+»/g) || []).map(x => x.slice(1, -1));
+  // a line with no words is the closing line, and a thaw with no poem at all
+  // leaves it unlabelled instead of calling it a close
+  if (!ws.length) return (g && g.poem && g.poem.length === 0) ? '' : 'closing';
   const themes = [...new Set(ws.map(w => {
     const rec = (g.bloomRecords || []).find(r => r.word === w);
     return rec && rec.theme ? rec.theme : V.themeOf(w, g);
   }))];
-  if (ws.length && themes.length === 1) return themes[0];
-  return 'closing';
+  return themes.join(' · ');
 }
 
 function mostrarFinal() {
@@ -2211,7 +2212,11 @@ function mostrarFinal() {
     // the poem the winter earned rises verse by verse, not as a dumped page
     // the key to the poem, at the moment of payoff: these words are your harvest
     $('final-clave').textContent = e.bloomed ? 'the harvest, read aloud: every verse is a word that bloomed in your garden.' : 'nothing bloomed in fourteen nights; this is all the thaw can read.';
-    $('final-poema').innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '"><span class="tema-verso">' + temaDeVerso(l, g) + '</span>' + l + '</div>').join('');
+    $('final-poema').innerHTML = e.lines.map(l => {
+      const rotulo = rotuloDeVerso(l, g);
+      return '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">'
+        + (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '') + l + '</div>';
+    }).join('');
     [...$('final-poema').children].forEach((v, i) => { v.style.animationDelay = (i * 0.65) + 's'; });
     prepararLectura();
     // the thaw garden: what bloomed stands in flower, what winter keeps lies withered
@@ -2252,6 +2257,14 @@ function mostrarFinal() {
       'you survived ' + plural(e.days, 'night', 'nights') + ' · ' + keptLabel(e) + ' · ' +
       plural(e.lost, 'lost', 'lost') + ' · ' + plural(e.grafts, 'graft', 'grafts') + ' · diversity ' + e.diversity + '/4' +
       ' · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted double)' : ' grafted words, counted double)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : '');
+    // a player who never lit a row may not know a lamp covers three beds: say it
+    // once, after the numbers, and never as a reproach
+    if (!g.taughtLamp) {
+      const pista = document.createElement('div');
+      pista.className = 'pista-lampara';
+      pista.textContent = 'one lamp lights a whole row: three words can grow at once.';
+      stats.append(pista);
+    }
     stats.append(document.createElement('br'), document.createTextNode('seed: ' + e.code));
     guardarDeshielo(e);
     pintarEstante();

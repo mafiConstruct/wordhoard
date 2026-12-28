@@ -674,7 +674,8 @@ test('the thaw poem rises verse by verse', async ({ page }) => {
   await expect(page.locator('#final-stats')).toContainText('1 word kept from 1 bloom');
   await expect(page.locator('#final-stats')).not.toContainText('1 words');
   // the hoard value is on the ending, and it agrees with the born count it names
-  const st = await page.locator('#final-stats').textContent();
+  // the lamp hint is a thaw-only line and is not part of the copied poem
+  const st = (await page.locator('#final-stats').textContent()).replace('one lamp lights a whole row: three words can grow at once.', '');
   await expect(page.locator('#final-stats')).toHaveCSS('color', 'rgb(156, 200, 160)'); // #9cc8a0, the shipped ledger green
   const born = /\((\d+) grafted words?, counted double\)/.exec(st);
   expect(st).toMatch(/hoard value \d+/);
@@ -1716,4 +1717,100 @@ test('the thaw folds the shelf into one line and keeps three controls', async ({
   await page.click('#mas-final');
   await expect(page.locator('#fila-mas')).toBeVisible();
   await expect(page.locator('#copiar-poema')).toBeVisible();
+});
+
+test('a verse of two themes names both, and closing only a line with no words', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = () => {
+      const s = original('label-fixture');
+      s.poem = ['dew', 'ivy', 'salt'];
+      s.bloomed = 3;
+      s.bloomRecords = [
+        { word: 'dew', grafted: false, theme: 'tide' },
+        { word: 'ivy', grafted: false, theme: 'leaf' },
+        { word: 'salt', grafted: false, theme: 'tide' },
+      ];
+      s.lost = ['a', 'b', 'c'];
+      s.taughtLamp = true;
+      return s;
+    };
+  });
+  await page.click('#comenzar');
+  await expect(page.locator('#poema-en-curso .linea').first()).toContainText('tide · leaf');
+  for (let i = 0; i < 15; i++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.locator('#noche').press('Enter');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  await expect(page.locator('#final-poema .verso').first().locator('.tema-verso')).toHaveText('tide · leaf');
+  await expect(page.locator('#final-poema .verso', { hasText: 'and winter learned' }).locator('.tema-verso')).toHaveText('closing');
+  await expect(page.locator('#final-poema .verso', { hasText: 'winter keeps' }).locator('.tema-verso')).toHaveText('lost');
+});
+
+test('a thaw with no poem leaves its two lines unlabelled', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = () => {
+      const s = original('silence-fixture');
+      s.poem = []; s.bloomed = 0; s.bloomRecords = [];
+      s.lost = ['a', 'b', 'c'];
+      return s;
+    };
+  });
+  await page.click('#comenzar');
+  for (let i = 0; i < 15; i++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.locator('#noche').press('Enter');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  const versos = page.locator('#final-poema .verso');
+  await expect(versos).toHaveCount(3);
+  await expect(versos.nth(0).locator('.tema-verso')).toHaveCount(0);
+  await expect(versos.nth(1).locator('.tema-verso')).toHaveCount(0);
+  await expect(versos.nth(2).locator('.tema-verso')).toHaveText('lost');
+});
+
+test('a run that never lit a row is told what a lamp does, once', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = () => {
+      const s = original('narrow-fixture');
+      s.poem = ['ivy']; s.bloomed = 1;
+      s.bloomRecords = [{ word: 'ivy', grafted: false, theme: 'leaf' }];
+      return s;
+    };
+  });
+  await page.click('#comenzar');
+  for (let i = 0; i < 15; i++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.locator('#noche').press('Enter');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  await expect(page.locator('#final-stats .pista-lampara')).toHaveCount(1);
+  await expect(page.locator('#final-stats .pista-lampara')).toHaveText('one lamp lights a whole row: three words can grow at once.');
+});
+
+test('a run that lit a row is not told about the lamp', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = () => {
+      const s = original('wide-fixture');
+      s.poem = ['ivy']; s.bloomed = 1;
+      s.bloomRecords = [{ word: 'ivy', grafted: false, theme: 'leaf' }];
+      s.taughtLamp = true;
+      return s;
+    };
+  });
+  await page.click('#comenzar');
+  for (let i = 0; i < 15; i++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.locator('#noche').press('Enter');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  await expect(page.locator('#final-stats .pista-lampara')).toHaveCount(0);
 });
