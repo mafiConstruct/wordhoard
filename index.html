@@ -474,6 +474,28 @@ header .datos #codigo { white-space: nowrap; }
 button.modo-auto { animation: cue-modo 1.5s ease-out; }
 @keyframes cue-modo { from { box-shadow: 0 0 0 4px #e8c872aa; } to { box-shadow: 0 0 0 4px #e8c87200; } }
 @media (prefers-reduced-motion: reduce) { button.modo-auto { animation: none; } }
+/* === the garden fits one screen === */
+/* three equal rows, so the whole 3x3 board stands next to the actions and a
+   bed with news never grows its row: what a bed cannot say in one line waits
+   in the bed's label (title + aria-label) */
+@media (min-width: 761px) {
+  #app { height: 100vh; display: flex; flex-direction: column; }
+  #app > header, #app > #cielo, #app > #caja-poema { flex: 0 0 auto; }
+  main { flex: 1 1 auto; min-height: 0; }
+  #camas { grid-template-rows: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
+    min-height: 0; align-self: stretch; }
+  #lateral { min-height: 0; overflow-y: auto; }
+  #lateral > * { flex: 0 0 auto; }
+  .cama { min-height: 0; overflow: hidden; padding: 4px; }
+  .cama .planta { width: min(116px, 90%); height: 72px; margin-bottom: 0; }
+  .cama .tema { font-size: 10px; line-height: 1.1; }
+  .cama .palabra { font-size: 14px; line-height: 1.2; padding: 2px 10px; margin-bottom: 2px; }
+  .cama .estado { font-size: 11px; line-height: 1.25; min-height: 0; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cama .aviso-helada, .cama .aviso-sed { font-size: 10px; line-height: 1.25; min-height: 0;
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cama .vacia { font-size: 12px; padding-bottom: 12px; }
+}
 </style>
 </head>
 <body>
@@ -1108,18 +1130,20 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         if (fueraDeTiempo) marcas.push('too late to bloom');
         st.textContent = marcas.join(' · ');
         const av = document.createElement('div');
-        av.className = 'aviso-helada' + (mordidaNoche > 0 && mordidaNoche >= p.health ? ' mortal' : '');
-        if (mordidaNoche > 0) av.textContent = mordidaNoche >= p.health ? 'the frost tonight would take it (−' + mordidaNoche + ')' : 'the frost will bite tonight (−' + mordidaNoche + ')';
+        // one notice per bed, the most urgent: a bed that grows a second line
+        // pushes its own row and the third row of the board off the screen.
+        // The rest is not lost: it waits in the bed's label (title + aria-label)
+        const avisos = [];
+        if (mordidaNoche > 0) avisos.push({ orden: mordidaNoche >= p.health ? 0 : 1, cls: 'aviso-helada' + (mordidaNoche >= p.health ? ' mortal' : ''), txt: mordidaNoche >= p.health ? 'the frost would take it (−' + mordidaNoche + ')' : 'the frost will bite tonight (−' + mordidaNoche + ')' });
+        if (sedNoche) avisos.push({ orden: 2, cls: 'aviso-sed', txt: 'it will go thirsty tonight (−1)' });
+        avisos.sort((a, b) => a.orden - b.orden);
+        av.className = avisos.length ? avisos[0].cls : 'aviso-helada';
+        av.textContent = avisos.length ? avisos[0].txt : '';
+        if (avisos.length > 1) d.title = avisos.map(a => a.txt).join(' · ');
         const tm = document.createElement('div');
         tm.className = 'tema';
         tm.textContent = V.plantTheme(p, g);
         d.append(pre, tm, w, st, av);
-        if (sedNoche) {
-          const sv = document.createElement('div');
-          sv.className = 'aviso-sed';
-          sv.textContent = 'it will go thirsty tonight (−1)';
-          d.append(sv);
-        }
       } else if (bloomEchoes[i]) {
         // the bed where a word just bloomed keeps its flower this night:
         // the success stays where the player can see it before the bed frees up

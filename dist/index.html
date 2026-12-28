@@ -1,0 +1,2588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WORDHOARD — a greenhouse of words</title>
+<style>
+  :root {
+    --bg: #0a0f0a;
+    --panel: #101810;
+    --line: #2a3f2a;
+    --dim: #4f7a52;
+    --txt: #a8e6a3;
+    --bright: #d7ffd2;
+    --amber: #e8c872;
+    --hurt: #e07a5f;
+    --light: #e8e2a0; --water: #8ac6d1; --earth: #c8a06a; --stone: #a0a8a0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--txt);
+    font-family: "IBM Plex Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    display: flex; align-items: safe center; justify-content: center;
+  }
+  #app { width: 1020px; max-width: 98vw; padding: 14px; }
+
+  header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 10px;
+  }
+  header .titulo { color: var(--bright); letter-spacing: 0.4em; font-size: 18px; }
+  header .datos { color: var(--dim); font-size: 13px; }
+  header .datos b { color: var(--txt); font-weight: normal; }
+  #luna svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 3px; }
+  .pronostico-frio { color: var(--water); }
+  .pronostico-calma { color: var(--dim); }
+  .pronostico-deshielo { color: var(--amber); }
+
+  main { display: flex; gap: 12px; }
+  #camas { flex: 1.5; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cama {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
+    min-height: 150px; padding: 6px; cursor: pointer; position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  }
+  .cama:focus-visible, #bolsa .semilla:focus-visible { outline: 2px solid var(--bright); outline-offset: 3px; }
+  .cama:hover:not(:disabled) { border-color: var(--dim); }
+  .cama.objetivo, .cama.objetivo:hover:not(:disabled) { border-color: var(--amber); box-shadow: 0 0 6px #e8c87244; }
+  .cama.seleccionada { border-color: var(--bright); }
+  .cama .planta { display: block; width: min(120px, 90%); height: 92px; flex-shrink: 0; margin-bottom: 2px; }
+  .cama.growing { background: radial-gradient(ellipse at 50% 80%, #25412455, transparent 70%), var(--panel); }
+  .cama.watered { background: radial-gradient(ellipse at 50% 95%, #285d7066, transparent 70%), var(--panel); }
+  .cama .gota-cayendo {
+    position: absolute; left: 50%; top: 6px; width: 7px; height: 10px; margin-left: -3.5px;
+    background: #8ac6d1; border-radius: 50% 50% 60% 60% / 40% 40% 70% 70%;
+    pointer-events: none; animation: caer-gota .7s ease-in forwards; z-index: 2;
+  }
+  @keyframes caer-gota {
+    0% { transform: translateY(0) scale(.6); opacity: 0; }
+    20% { opacity: .95; }
+    80% { transform: translateY(58px) scale(1); opacity: .95; }
+    100% { transform: translateY(64px) scaleY(.4); opacity: 0; }
+  }
+  .cama .flash-lampara {
+    position: absolute; left: 50%; top: 2px; width: 62px; height: 62px; margin-left: -31px;
+    background: radial-gradient(circle, #e8e2a0cc 0%, #e8e2a055 45%, transparent 70%);
+    border-radius: 50%; pointer-events: none; animation: caer-lampara .8s ease-out forwards; z-index: 2;
+  }
+  @keyframes caer-lampara {
+    0% { transform: translateY(-6px) scale(.3); opacity: 0; }
+    25% { opacity: .9; }
+    70% { transform: translateY(24px) scale(1.15); opacity: .55; }
+    100% { transform: translateY(32px) scale(1.3); opacity: 0; }
+  }
+  .cama .flash-flor {
+    position: absolute; left: 50%; top: 34%; width: 74px; height: 74px; margin: -37px 0 0 -37px;
+    background: radial-gradient(circle, transparent 28%, #e8c872bb 52%, transparent 72%);
+    border-radius: 50%; pointer-events: none; z-index: 2; opacity: 0;
+    animation: estallar-flor .9s ease-out .45s forwards;
+  }
+  @keyframes estallar-flor {
+    0% { transform: scale(.2); opacity: 0; }
+    20% { opacity: .95; }
+    100% { transform: scale(1.6); opacity: 0; }
+  }
+  .cama .flash-escarcha {
+    position: absolute; left: 50%; top: 34%; width: 74px; height: 74px; margin: -37px 0 0 -37px;
+    background: radial-gradient(circle, #9fd4e0aa 0%, transparent 60%);
+    border-radius: 50%; pointer-events: none; z-index: 2; opacity: 0;
+    animation: helar-cama .9s ease-in .45s forwards;
+  }
+  @keyframes helar-cama {
+    0% { transform: scale(1.5); opacity: 0; }
+    25% { opacity: .8; }
+    100% { transform: scale(.35); opacity: 0; }
+  }
+  /* the night's toll you can read: what each bed lost drifts up and fades */
+  .cama .merma {
+    position: absolute; left: 50%; top: 22%; margin-left: -14px;
+    font-size: 14px; font-weight: bold; letter-spacing: .5px;
+    pointer-events: none; z-index: 3; opacity: 0;
+    animation: merma-sube 1.8s ease-out .5s forwards;
+  }
+  .cama .merma-helada { color: #9fd4e0; text-shadow: 0 0 7px #9fd4e088; }
+  .cama .merma-seca { color: #c9a26b; text-shadow: 0 0 7px #c9a26b66; }
+  @keyframes merma-sube {
+    0% { transform: translateY(7px); opacity: 0; }
+    25% { opacity: 1; }
+    100% { transform: translateY(-15px); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .cama .gota-cayendo, .cama .flash-lampara, .cama .flash-flor, .cama .flash-escarcha, .cama .merma { display: none; } }
+  #camas.paso-noche { animation: pasar-noche .85s ease-in-out; }
+  #camas.paso-noche-fria { animation-name: pasar-noche-fria; }
+  @keyframes pasar-noche {
+    0% { filter: brightness(1); }
+    35% { filter: brightness(.55) saturate(.8); }
+    100% { filter: brightness(1); }
+  }
+  @keyframes pasar-noche-fria {
+    0% { filter: brightness(1); }
+    35% { filter: brightness(.5) saturate(.75) hue-rotate(14deg); }
+    100% { filter: brightness(1); }
+  }
+  @media (prefers-reduced-motion: reduce) { #camas.paso-noche, #camas.paso-noche-fria { animation: none; } }
+  .cama.sunlit { background: radial-gradient(ellipse at 80% 5%, #a68c3444, transparent 80%), var(--panel); }
+  .cama.ailing .planta { color: var(--hurt); }
+  // a dry word droops where the eye lands first — the plant itself, before
+  // the player reads any chip: tilt plus desaturation, readable at a glance
+  .cama.sedienta .planta { filter: saturate(.45) brightness(.85); transform: rotate(3deg); transform-origin: 50% 100%; }
+  // a word that has taken a hit but is not ailing yet reads as faded: the
+  // board says who is one bite worse off without opening any panel (opacity,
+  // not filter, so it composes with the thirst droop)
+  .cama.magullada .planta { opacity: .72; }
+  .cama.florece { border-color: #f4a7c8; box-shadow: 0 0 0 2px #f4a7c8, 0 0 16px 3px rgba(244,167,200,.6); }
+  .cama.florece .estado { color: #f9c6dc; font-weight: 600; }
+  .cama.florece .planta { filter: brightness(1.15) saturate(1.2); }
+  /* frost is the antagonist: on frost nights the cold is on the garden itself */
+  #camas.helada .cama::before {
+    content: ''; position: absolute; inset: 0; border-radius: 4px;
+    background: linear-gradient(#285d7038, transparent 55%); pointer-events: none;
+  }
+  #camas.helada-fuerte .cama::before { background: linear-gradient(#285d7059, transparent 65%); }
+  @media (max-width: 760px) { .cama .planta { height: 68px; } }
+  .cama .palabra { font-size: 13px; margin-bottom: 3px; }
+  .cama .estado { font-size: 11px; color: #86b58a; min-height: 14px; }
+  .cama .aviso-helada { font-size: 10px; color: var(--water); min-height: 12px; }
+  .cama .aviso-helada.mortal { color: var(--hurt); }
+  .cama .aviso-sed { font-size: 10px; color: #c9a26b; }
+  .cama .vacia { color: #22361f; font-size: 13px; padding-bottom: 30px; text-align: center; }
+  .fam-light { color: var(--light); } .fam-water { color: var(--water); }
+  .fam-earth { color: var(--earth); } .fam-stone { color: var(--stone); }
+
+  #lateral { flex: 1; display: flex; flex-direction: column; gap: 8px; max-width: 330px; }
+  .caja { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; }
+  .caja h3 { margin: 0 0 6px; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.15em; font-weight: normal; }
+  #bolsa .semilla { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 7px; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; font-size: 13px; }
+  #bolsa .semilla:hover { border-color: var(--dim); }
+  #bolsa .semilla.elegida { border-color: var(--bright); color: var(--bright); }
+  #bolsa .semilla.vigorosa { border-style: double; border-color: var(--amber); }
+  #bolsa .semilla.tarde { opacity: .38; }
+  #bolsa .semilla::after { content: ' ' attr(data-rasgos); font-size: 11px; color: #86b58a; letter-spacing: 0; }
+  #bolsa .semilla.elegida::after { color: var(--bright); }
+  #pista { font-size: 12px; color: var(--dim); min-height: 30px; }
+  #guia { font-size: 13px; color: var(--txt); line-height: 1.45; margin-bottom: 10px; padding-left: 8px; border-left: 2px solid var(--dim); }
+  .pasos { display: flex; gap: 10px; justify-content: center; margin: 16px 0 6px; }
+  .paso { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 4px; font-size: 12px; color: var(--dim); }
+  .paso b { color: var(--bright); letter-spacing: 3px; font-size: 13px; }
+  .reglas { text-align: left; margin-top: 10px; }
+  .reglas summary { cursor: pointer; color: var(--dim); font-size: 12px; text-align: center; letter-spacing: 2px; }
+  .reglas summary:hover, .reglas summary:focus { color: var(--bright); outline: none; }
+  .como { text-align: left; font-size: 13px; line-height: 1.5; color: var(--txt); margin: 14px 0; }
+  #muestra-inicio { display: flex; justify-content: center; gap: 30px; margin: 4px 0 2px; }
+  #muestra-inicio .muestra { display: flex; flex-direction: column; align-items: center; }
+  #muestra-inicio .muestra .planta { width: 72px; height: 55px; }
+  #muestra-inicio .muestra .muestra-word { font-style: italic; font-size: 12px; margin-top: 1px; }
+  .graft-choices {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;color:var(--txt)}
+  .graft-choices section {border:1px solid var(--line);padding:8px;border-radius:3px;background:#101c11}
+  .graft-choices strong {display:block;color:#e7c961;font-weight:normal;margin-bottom:6px}
+  .graft-choices .graft-line {display:block;margin:5px 0}
+  #acciones-restantes {letter-spacing:3px;white-space:nowrap}
+  #acciones-numero {color:var(--txt);white-space:nowrap}
+  .graft-now {display:block;margin-top:8px;color:var(--amber);line-height:1.45}
+  .graft-choices meter {display:block;width:100%;height:7px;margin-top:4px;accent-color:#cbb868}
+  .graft-choices small {display:block;color:#86b58a;margin-top:6px}
+  #pista b { color: var(--txt); font-weight: normal; }
+
+  #acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    background: var(--panel); color: var(--txt); border: 1px solid var(--line);
+    border-radius: 3px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--dim); color: var(--bright); }
+  button.activo { border-color: var(--bright); color: #0a1408; background: var(--bright); font-weight: bold; }
+  button.pulsa:not(:disabled) { border-color: var(--amber); box-shadow: 0 0 8px #e8c87266; }
+  button.activo:hover:not(:disabled), button.activo:focus, button.activo:focus-visible { color: #0a1408; background: var(--bright); border-color: var(--bright); }
+  button:disabled { opacity: 0.35; cursor: default; }
+  #noche { border-color: var(--water); color: var(--water); }
+  #noche:hover:not(:disabled) { border-color: #bfe6ee; color: #bfe6ee; }
+  /* when nothing is left to tend, the way forward lights up */
+  #noche.listo { border-color: var(--amber); color: var(--amber); box-shadow: 0 0 6px #e8c87244; }
+
+  .cama.congelada { border-color: var(--water); background: linear-gradient(160deg, rgba(138,198,209,.14), rgba(138,198,209,.04) 60%); box-shadow: inset 0 0 18px rgba(138,198,209,.22); }
+  .cama.congelada .vacia, .cama.congelada .estado { color: var(--water); opacity: .85; }
+  #registro { height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.5; }
+  #registro .nueva { color: var(--bright); }
+  #registro .mala { color: var(--hurt); }
+  #registro .buena { color: var(--amber); }
+
+  .overlay {
+    position: fixed; inset: 0; background: #0a0f0af2;
+    display: flex; align-items: safe center; justify-content: center; z-index: 10; overflow-y: auto; padding: 16px;
+  }
+  .overlay .tarjeta { width: 100%; max-width: 560px; min-width: 0; flex-shrink: 0; padding: 30px; text-align: center; }
+  .overlay h1 { letter-spacing: 0.5em; color: var(--bright); font-size: 34px; margin: 0 0 4px; }
+  .overlay h2 { color: var(--amber); font-weight: normal; font-size: 20px; margin: 0 0 18px; letter-spacing: 0.1em; }
+  .overlay .sub { color: var(--dim); font-size: 13px; margin-bottom: 26px; letter-spacing: 0.2em; }
+  /* the key to the poem must be findable: brighter than a sub, quieter than a title */
+  .overlay #final-clave { color: var(--bright); opacity: .85; letter-spacing: 0.12em; }
+  .overlay p.intro { line-height: 1.8; font-size: 15px; }
+  .overlay .poema { font-size: 17px; line-height: 2.1; margin: 10px 0 22px; }
+  .overlay .poema .verso { opacity: 0; animation: alzar-verso .8s ease-out forwards; }
+  @keyframes alzar-verso { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .overlay .poema .verso { opacity: 1; animation: none; } }
+  #final-jardin { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: center; align-items: flex-end; margin: 0 0 20px; }
+  #final-jardin:empty { display: none; }
+  #final-jardin .final-flor, #final-jardin .final-marchita { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-style: italic; font-size: 12px; line-height: 1.3; }
+  #final-jardin .final-flor b { color: var(--amber); font-weight: normal; }
+  #final-jardin .final-flor svg { width: 26px; height: 35px; }
+  #final-jardin .final-marchita { color: #7a7264; }
+  #final-jardin .final-marchita b { color: #7a7264; font-weight: normal; }
+  #final-jardin .final-marchita svg { width: 26px; height: 35px; }
+  .overlay .stats { color: #86b58a; font-size: 13px; line-height: 1.9; margin-bottom: 22px; }
+  .overlay input {
+    background: var(--panel); border: 1px solid var(--line); color: var(--txt);
+    font: inherit; padding: 6px 10px; border-radius: 3px; width: 200px; text-align: center;
+  }
+  .overlay .fila { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 20px; flex-wrap: wrap; }
+  #guia { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0 6px 8px; }
+
+  /* === pase de arte 1 dic 2026 (solo-dibujo): cielo, tierra, plantas con presencia, amanecer === */
+  #cielo { position: relative; height: 84px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden;
+    background: linear-gradient(#0a0e1c, #0f1c26 55%, #12211a); }
+  #cielo.helada { background: linear-gradient(#0a1226, #16283c 55%, #15282c); }
+  #cielo .estrella { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #d8e8dc; opacity: .75; }
+  #cielo .luna-cielo { position: absolute; right: 16px; top: 12px; width: 42px; height: 42px; filter: drop-shadow(0 0 9px #d8d3b866); }
+  #cielo .nieve { position: absolute; top: -6px; border-radius: 50%; background: #cfe8f2; opacity: .9; animation: caer-nieve linear infinite; }
+  @keyframes caer-nieve { to { transform: translateY(110px) translateX(12px); } }
+  @media (prefers-reduced-motion: reduce) { #cielo .nieve { animation: none; opacity: .45; } }
+  @media (max-width: 760px) { #cielo { height: 58px; } #cielo .luna-cielo { width: 30px; height: 30px; top: 8px; right: 10px; } }
+  /* soil: every bed keeps its plowed strip, under whatever state tint it wears */
+  .cama { background: repeating-linear-gradient(0deg, transparent 0 5px, #3a2f1c2e 5px 8px) bottom / 100% 34px no-repeat, var(--panel); }
+  .cama.growing { background: radial-gradient(ellipse at 50% 80%, #25412455, transparent 70%), repeating-linear-gradient(0deg, transparent 0 5px, #3a2f1c2e 5px 8px) bottom / 100% 34px no-repeat, var(--panel); }
+  .cama.watered { background: radial-gradient(ellipse at 50% 95%, #285d7088, transparent 70%), repeating-linear-gradient(0deg, transparent 0 5px, #3a2f1c2e 5px 8px) bottom / 100% 34px no-repeat, var(--panel); }
+  /* plants with presence */
+  .cama { min-height: 186px; }
+  .cama .planta { width: min(150px, 94%); height: 132px; }
+  .cama.growing:not(.sedienta):not(.magullada):not(.ailing) .planta { animation: mecer-planta 4.6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+  @keyframes mecer-planta { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+  @media (max-width: 760px) { .cama { min-height: 130px; } .cama .planta { height: 88px; } }
+  /* the thaw earns its dawn */
+  #pantalla-final { background: #0a0f0ae8; }
+  #pantalla-final::before { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: linear-gradient(#0a0f0a00 35%, #e8c87210 68%, #e8c87238 100%);
+    animation: amanecer-final 7s ease-out .3s forwards; }
+  @keyframes amanecer-final { to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #pantalla-final::before { animation: none; opacity: .8; } }
+  .overlay .tarjeta { position: relative; z-index: 1; }
+  #final-jardin .final-flor svg { width: 40px; height: 54px; }
+  #final-jardin .final-marchita svg { width: 40px; height: 54px; }
+  .overlay .poema { font-size: 19px; }
+
+  @media (max-width: 760px) {
+    body { align-items: flex-start; }
+    main { flex-direction: column; }
+    #lateral { max-width: none; order: 2; display: flex; flex-direction: column; }
+    #caja-acciones { order: -1; }
+    #camas { order: 1; }
+    header { flex-direction: column; gap: 4px; }
+    .cama { min-height: 120px; }
+  }
+  @media (max-width: 480px) {
+    .overlay .tarjeta { padding: 16px; }
+    .overlay h1 { font-size: clamp(22px, 7vw, 34px); letter-spacing: 0.35em; }
+  }
+  #tesoro { display: flex; flex-wrap: wrap; gap: 9px 12px; align-items: flex-end; }
+  #tesoro .tesoro-flor { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; font-style: italic; font-size: 11px; line-height: 1.3; }
+  #tesoro .tesoro-flor b { color: var(--amber); font-weight: normal; }
+  #tesoro .tesoro-flor svg { width: 20px; height: 27px; }
+  #tesoro .tesoro-cuenta { color: var(--dim); font-size: 11px; font-style: italic; align-self: center; }
+  /* the frost's mark on a saved word: ice on the bloom that lived through it */
+  .marcada b { color: #9fd4e0 !important; }
+  .marcada svg { filter: drop-shadow(0 0 4px #9fd4e077); }
+  .verso-helada { color: #9fd4e0; font-style: italic; }
+  .poema .tema-verso { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #8fbf8f; margin-right: 9px; }
+  .stats .pista-lampara { margin-top: 6px; color: #86b58a; font-style: italic; }
+  .cama .planta.eco { filter: drop-shadow(0 0 7px #e8c87255); }
+  .cama .palabra.eco-word { color: var(--amber); font-style: italic; }
+  .cama .palabra.marchita-word { color: var(--dim); font-style: italic; }
+  .escondido { display: none !important; }
+  .nota { color: var(--dim); font-size: 12px; margin-top: 14px; }
+/* Keep controls and garden stable when graft details expand. */
+body { align-items: flex-start; }
+#camas { align-self: flex-start; grid-auto-rows: minmax(220px,auto); }
+#lateral { display:flex; flex-direction:column; } #caja-acciones { order:-1; }
+#acciones button[data-modo="injertar"] { min-width:110px; min-height:3em; }
+#guia { position:static; order:0; min-height:0; box-sizing:border-box; }
+@media(max-width:760px){#camas { align-self: stretch; grid-auto-rows: minmax(220px,auto); } #guia { min-height:0; }}
+@media(max-width:760px){
+  main { display:flex; flex-direction:column; }
+  #lateral { display:contents; }
+  #caja-acciones { order:0; position:static; background:var(--bg); }
+  #camas { order:1; }
+  #bolsa { order:3; }
+  #caja-tesoro { order:4; }
+  #caja-registro { order:5; }
+  #guia { position:static; order:1; height:9em; overflow-y:scroll; margin-top:8px; border-bottom:1px dotted var(--dim); }
+  #camas { order:2; }
+}
+
+/* === DEV-2 pase A-F === */
+:root { --dim: #86b58a; }
+button, .overlay input { min-height: 44px; }
+#acciones button { min-width: 44px; padding: 8px 14px; }
+#bolsa .semilla { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; margin: 3px 6px 3px 0; font-size: 14px; }
+.reglas summary { padding: 14px 8px; min-height: 44px; }
+.cama .vacia { color: #6f9a72; }
+.cama .estado { color: #9cc8a0; font-size: 13px; }
+.cama .aviso-helada, .cama .aviso-sed { font-size: 12px; }
+#pista { color: #9cc8a0; font-size: 13px; }
+#registro { font-size: 13px; }
+header .datos { color: #9cc8a0; font-size: 14px; }
+header .datos b { color: var(--bright); }
+header .datos { overflow-wrap: normal; }
+header .datos #codigo { white-space: nowrap; }
+.caja h3 { color: #9cc8a0; font-size: 13px; }
+/* F: bigger beds and plants */
+.cama { min-height: 210px; }
+#camas { grid-auto-rows: minmax(220px, auto); }
+.cama .planta { width: min(165px, 96%); height: 140px; }
+.cama .palabra { font-size: 16px; }
+@media (max-width: 760px) { .cama { min-height: 170px; } #camas { grid-auto-rows: minmax(180px, auto); } .cama .planta { height: 112px; } .cama .palabra { font-size: 14px; } }
+/* C: words in glass */
+.cama .palabra { background: rgba(168,230,163,.09); border: 1px solid rgba(215,255,210,.22); border-radius: 8px; padding: 4px 12px; color: var(--bright);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); margin-bottom: 4px; }
+.cama .palabra.eco-word { color: #f0d890; }
+.cama .palabra.marchita-word { color: #a9b3a4; }
+.cama .palabra.escribe { animation: escribir-cristal .8s steps(var(--n, 6), end) both; }
+@keyframes escribir-cristal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .cama .palabra.escribe { animation: none; } }
+/* D: opaque ending, one screen, no confetti */
+.overlay, #pantalla-final { background: #0a0f0a; }
+#pantalla-final .tarjeta { padding: 18px 24px; max-width: 640px; }
+#pantalla-final h2 { margin: 0 0 6px; }
+#pantalla-final .sub { margin-bottom: 8px; }
+#pantalla-final .poema { font-size: 16px; line-height: 1.65; margin: 4px 0 10px; }
+#pantalla-final #final-jardin { margin: 0 0 10px; gap: 6px 12px; }
+#pantalla-final #final-jardin .final-flor svg, #pantalla-final #final-jardin .final-marchita svg { width: 30px; height: 40px; }
+#pantalla-final .stats { font-size: 12px; line-height: 1.55; margin-bottom: 8px; color: #9cc8a0; }
+#caja-poema.franja-poema { display: flex; gap: 12px; align-items: baseline; padding: 6px 14px 8px;
+  border-bottom: 1px solid var(--line); background: #0c120ccc; }
+#caja-poema .franja-titulo { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #86b58a; white-space: nowrap; }
+/* the strip keeps its tallest height from the first night: the poem grows
+   inside it and scrolls when it needs more, so nothing below it ever moves.
+   The height is a whole number of rows (4 x 24px) so a verse is never cut in
+   half, and a fade at the bottom says there is more. */
+#caja-poema.franja-poema { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: start; }
+#caja-poema .franja-titulo { grid-column: 1; grid-row: 1; }
+#caja-poema .poema-caja { grid-column: 2; grid-row: 1; position: relative; min-width: 0; }
+#caja-poema .poema { display: block; height: 92px; overflow-y: auto;
+  scrollbar-width: thin; padding-right: 4px; box-sizing: border-box; }
+@media (max-width: 420px) { #caja-poema .poema { height: 46px; } }
+#caja-poema .presupuesto { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap;
+  justify-content: space-between; gap: 2px 12px; font-size: 10px; letter-spacing: .12em;
+  text-transform: uppercase; color: #8fbf8f; padding-top: 4px; }
+#caja-poema #presupuesto-texto, #caja-poema #hoard-linea { white-space: nowrap; }
+#caja-poema #hoard-linea { margin-left: auto; }
+/* the poem scrolls with the fade as its only hint: no native bar over the text */
+#caja-poema .poema { scrollbar-width: none; }
+#caja-poema .poema::-webkit-scrollbar { width: 0; height: 0; }
+#caja-poema .presupuesto[hidden] { display: none; }
+#caja-poema .poema-fade { position: absolute; left: 0; right: 4px; bottom: 0; height: 18px;
+  pointer-events: none; opacity: 0; transition: opacity .15s;
+  background: linear-gradient(to bottom, #0c120c00, #0c120ce8); }
+#caja-poema.corta .poema-fade { opacity: 1; }
+#caja-poema .poema { font-size: 13px; line-height: 1.6; color: #cfe6cf; }
+#caja-poema .poema .verso { margin-bottom: 2px; }
+#caja-poema .poema .verso-helada { color: var(--amber); }
+#caja-poema .poema .vacio { color: #86b58a; font-style: italic; }
+#caja-poema .linea { display: flex; gap: 8px; align-items: baseline; }
+#caja-poema .tema-verso.fantasma { opacity: .55; font-style: italic; }
+#caja-poema .tema-verso { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #8fbf8f; min-width: 74px; }
+.cama .tema { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #86b58a; margin-bottom: 2px; }
+#pantalla-final .fila { margin-top: 8px; }
+#pantalla-final #tarjeta-caja { margin-top: 10px; }
+#pantalla-final #tarjeta-caja img { width: 100%; max-width: 300px; display: block; border: 1px solid var(--line); border-radius: 4px; }
+#pantalla-final #tarjeta-bajar { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--water); }
+/* A: illustrated title, big quiet begin */
+#ilustracion-inicio { display: block; margin: 0 auto 10px; width: min(230px, 70%); height: auto; cursor: pointer; }
+#pantalla-inicio { flex-wrap: wrap; align-content: safe center; }
+#estante { flex-basis: 100%; max-width: 560px; margin: 10px auto 0; text-align: left; }
+#estante-final { margin: 14px auto 0; max-width: 520px; text-align: left; }
+#estante h3, #estante-final h3 { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #86b58a; margin: 0 0 6px; }
+#estante .estante-lista, #estante-final .estante-lista { display: flex; flex-direction: column; gap: 4px; max-height: 190px;
+  overflow-y: auto; scrollbar-width: thin; padding-bottom: 6px; }
+#estante .estante-lista > *, #estante-final .estante-lista > * { flex: 0 0 auto; }
+#estante .estante-lista.cortada, #estante-final .estante-lista.cortada {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%); }
+#estante .estante-vaciar, #estante-final .estante-vaciar { display: block; margin-top: 14px; position: relative; z-index: 1; }
+#estante .estante-transfer, #estante-final .estante-transfer { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+#estante .estante-transfer button, #estante-final .estante-transfer button { font-size: 12px; }
+#estante .estante-pegar, #estante-final .estante-pegar { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+#estante .estante-pegar-ayuda, #estante-final .estante-pegar-ayuda { font-size: 11px; color: #86b58a; margin: 0; }
+#estante .estante-texto, #estante-final .estante-texto { width: 100%; min-height: 74px; font-family: inherit; font-size: 12px;
+  background: #0d1a12; color: var(--bright); border: 1px solid var(--line); border-radius: 4px; padding: 8px; resize: vertical; }
+#estante .estante-restaurar, #estante-final .estante-restaurar { align-self: flex-start; font-size: 12px; }
+#estante .estante-aviso2, #estante-final .estante-aviso2 { font-size: 11px; color: #9cc8a0; }
+#estante-final .estante-plegable { margin-top: 16px; }
+#estante-final .estante-linea { display: block; width: 100%; text-align: left; font-size: 12px; letter-spacing: .04em;
+  color: #86b58a; background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 2px; cursor: pointer; }
+#estante-final .estante-linea:hover, #estante-final .estante-linea:focus-visible { color: var(--bright); }
+#estante-final .estante-cuerpo { margin-top: 8px; }
+#estante-final .estante-cuerpo[hidden], #estante-final .estante-pegar[hidden], #estante-final .estante-aviso[hidden],
+#estante-final .estante-transfer[hidden], #fila-mas[hidden], #estante .estante-pegar[hidden] { display: none !important; }
+#estante .deshielo, #estante-final .deshielo { display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left;
+  background: rgba(168,230,163,.06); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
+  color: #cfe6cf; font: inherit; font-size: 12px; cursor: pointer; }
+#estante .deshielo:hover, #estante .deshielo:focus-visible, #estante-final .deshielo:hover, #estante-final .deshielo:focus-visible { background: rgba(168,230,163,.12); }
+#estante .deshielo .fecha, #estante-final .deshielo .fecha { color: #86b58a; min-width: 88px; }
+#estante .deshielo .semilla, #estante-final .deshielo .semilla { color: var(--bright); }
+#estante .deshielo .titulo, #estante-final .deshielo .titulo { color: #9cc8a0; margin-left: auto; }
+.historial-semilla { font-size: 12px; color: #86b58a; margin-top: 6px; }
+#estante .poema-clave, #estante-final .poema-clave { font-size: 11px; color: #86b58a; margin-bottom: 4px; }
+#estante .poema-leido, #estante-final .poema-leido { border-left: 2px solid var(--line); margin: 2px 0 6px 10px; padding: 2px 0 2px 10px; font-size: 13px; line-height: 1.6; color: #cfe6cf; }
+#estante .poema-leido .verso, #estante-final .poema-leido .verso { margin-bottom: 2px; }
+#estante .poema-leido .verso-helada, #estante-final .poema-leido .verso-helada { color: var(--amber); }
+#estante .kept-before, #estante-final .kept-before { font-size: 11px; color: #86b58a; margin: 0 0 4px; }
+#pantalla-inicio .tarjeta { cursor: pointer; }
+#saludo-estante { margin: 10px 0 0; font-size: 12px; letter-spacing: .04em; color: #86b58a; }
+#saludo-estante[hidden] { display: none !important; }
+#continuar { display: block; width: 100%; max-width: 320px; min-height: 46px; margin: 26px auto 14px; font-size: 13px; letter-spacing: .12em; border-color: var(--bright); color: var(--bright); background: #12201a; }
+#continuar:hover:not(:disabled), #continuar:focus-visible { background: #1b2f24; border-color: #fff; color: #fff; }
+#continuar[hidden] { display: none !important; }
+#pantalla-inicio details, #pantalla-inicio input { cursor: auto; }
+#ilustracion-inicio .trazo { fill: none; stroke: #86b58a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#ilustracion-inicio .brote { stroke: #d7ffd2; stroke-dasharray: 120; stroke-dashoffset: 120; animation: crecer-brote 2.6s ease-out .8s forwards; }
+#ilustracion-inicio .luna { stroke: #e8c872; }
+@keyframes crecer-brote { to { stroke-dashoffset: 0; } }
+#pantalla-inicio .tarjeta { animation: entrar-inicio 1.8s ease-out both; }
+@keyframes entrar-inicio { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #pantalla-inicio .tarjeta { animation: none; } #ilustracion-inicio .brote { animation: none; stroke-dashoffset: 0; } }
+#fila-inicio { flex-direction: column-reverse; gap: 14px; }
+#comenzar { width: 100%; max-width: 320px; min-height: 60px; font-size: 20px; letter-spacing: .4em; text-indent: .4em; border-color: var(--bright); color: var(--bright); background: #12201a; }
+#comenzar:hover:not(:disabled), #comenzar:focus-visible { background: #1b2f24; border-color: #fff; color: #fff; }
+.overlay .nota-inicio { color: #9cc8a0; font-size: 12px; margin-top: 10px; letter-spacing: .1em; }
+/* B: rules as icon cards */
+.pasos { gap: 12px; margin: 12px 0 8px; }
+.paso { min-height: 130px; padding: 12px 8px; font-size: 14px; color: #b9dcbc; line-height: 1.35; text-align: center; }
+.paso svg { width: 52px; height: 52px; fill: none; stroke: #d7ffd2; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.paso b { font-size: 14px; }
+@media (max-width: 480px) { .pasos { flex-direction: column; } .paso { max-width: none; min-height: 0; flex-direction: row; justify-content: flex-start; gap: 14px; text-align: left; } .paso b { min-width: 70px; } }
+/* log above the fold at 1280x800 */
+@media (min-width: 761px) {
+  #cielo { height: 56px; margin-bottom: 8px; }
+  #cielo .luna-cielo { width: 32px; height: 32px; top: 8px; }
+  .cama { min-height: 190px; }
+  #camas { grid-auto-rows: minmax(196px, auto); }
+  .cama .planta { height: 120px; }
+  #registro { height: 96px; }
+  #guia { max-height: 7.5em; overflow-y: auto; }
+}
+/* E: mode change cue */
+button.modo-auto { animation: cue-modo 1.5s ease-out; }
+@keyframes cue-modo { from { box-shadow: 0 0 0 4px #e8c872aa; } to { box-shadow: 0 0 0 4px #e8c87200; } }
+@media (prefers-reduced-motion: reduce) { button.modo-auto { animation: none; } }
+/* === the garden fits one screen === */
+/* three equal rows, so the whole 3x3 board stands next to the actions and a
+   bed with news never grows its row: what a bed cannot say in one line waits
+   in the bed's label (title + aria-label) */
+@media (min-width: 761px) {
+  #app { height: 100vh; display: flex; flex-direction: column; }
+  #app > header, #app > #cielo, #app > #caja-poema { flex: 0 0 auto; }
+  main { flex: 1 1 auto; min-height: 0; }
+  #camas { grid-template-rows: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
+    min-height: 0; align-self: stretch; }
+  #lateral { min-height: 0; overflow-y: auto; }
+  #lateral > * { flex: 0 0 auto; }
+  .cama { min-height: 0; overflow: hidden; padding: 4px; }
+  .cama .planta { width: min(116px, 90%); height: 72px; margin-bottom: 0; }
+  .cama .tema { font-size: 10px; line-height: 1.1; }
+  .cama .palabra { font-size: 14px; line-height: 1.2; padding: 2px 10px; margin-bottom: 2px; }
+  .cama .estado { font-size: 11px; line-height: 1.25; min-height: 0; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cama .aviso-helada, .cama .aviso-sed { font-size: 10px; line-height: 1.25; min-height: 0;
+    max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cama .vacia { font-size: 12px; padding-bottom: 12px; }
+}
+</style>
+</head>
+<body>
+<div id="app" class="escondido">
+  <header>
+    <span class="titulo">WORDHOARD</span>
+    <span class="datos">
+      <span id="luna"></span><span id="dia-label">day</span> <b id="dia">1</b><span id="dia-max"> / 14</span> ·
+      actions <b id="acciones-restantes">●●●</b> <span id="acciones-numero">3/3</span> ·
+      tonight: <b id="pronostico"></b> ·
+      tomorrow: <b id="manana"></b> ·
+      <b id="codigo"></b>
+    </span>
+  </header>
+  <div id="cielo" aria-hidden="true"></div>
+  <div class="franja-poema" id="caja-poema">
+    <span class="franja-titulo">the poem so far<span id="franja-historial"></span></span>
+    <div class="poema-caja">
+      <div class="poema" id="poema-en-curso"></div>
+      <div class="poema-fade" aria-hidden="true"></div>
+    </div>
+    <!-- the fixed line under the verses: the verse budget on the left, what the
+         hoard is worth on the right, both live and never inside the scroll -->
+    <div class="presupuesto" id="presupuesto-verso" hidden>
+      <span id="presupuesto-texto"></span>
+      <span id="hoard-linea"></span>
+    </div>
+  </div>
+  <main>
+    <div id="camas"></div>
+    <div id="lateral">
+      <!-- the buttons stay put: the hint, the pouch and the hoard grow below
+           them, so a longer sentence never moves the button under your finger -->
+      <div class="caja" id="caja-acciones">
+        <h3>actions</h3>
+        <div id="acciones">
+          <button data-modo="plantar">plant</button>
+          <button data-modo="regar">water</button>
+          <button data-modo="luz">give light</button>
+          <button data-modo="abrigar">shelter</button>
+          <button data-modo="injertar">graft (2)</button>
+          <button data-modo="podar">cut</button>
+          <button id="noche">end the night →</button>
+          <button id="deshacer" class="escondido" aria-pressed="false">undo</button>
+        </div>
+      </div>
+      <div id="guia" tabindex="0" aria-label="garden guidance, scroll for more if needed"></div>
+      <div class="caja" id="bolsa">
+        <h3>seed pouch <span style="font-weight:normal;font-size:11px;color:#86b58a">(watered nights to bloom · thirst 0-2 · frost shield 0-3)</span></h3>
+        <div id="semillas"></div>
+        <div id="pista">choose a seed to know it.</div>
+      </div>
+      <div class="caja escondido" id="caja-tesoro">
+        <h3>the hoard</h3>
+        <div id="tesoro"></div>
+      </div>
+      <div class="caja" id="caja-registro">
+        <h3>log</h3>
+        <div id="registro"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="pantalla-inicio" role="dialog" aria-modal="true" aria-labelledby="intro-titulo">
+  <div class="tarjeta">
+    <svg id="ilustracion-inicio" viewBox="0 0 300 150" role="img" aria-label="a small glasshouse under the moon, one sprout inside">
+      <path class="trazo" d="M40 130h220M60 130V80q0-34 90-34t90 34v50M60 80h180M150 46v84M105 58v72M195 58v72"/>
+      <path class="trazo brote" d="M150 130V104M150 112c-12 0-18-8-18-16 12 0 18 6 18 16zM150 106c10 0 15-7 15-14-10 0-15 5-15 14z"/>
+      <path class="trazo luna" d="M246 30a14 14 0 1 0 12 22 11 11 0 0 1-12-22z"/>
+    </svg>
+    <h1 id="intro-titulo">WORDHOARD</h1>
+    <div class="sub">a greenhouse of words</div>
+    <p class="intro">
+      Fourteen nights of winter remain.<br>
+      The vault holds the last words.<br>
+      Tend them: they are the only thing that grows here.
+    </p>
+    <div id="muestra-inicio" aria-hidden="true"></div>
+    <p id="saludo-estante" class="saludo-estante" hidden></p>
+    <button id="continuar" class="continuar" hidden></button>
+    <div class="fila" id="fila-inicio">
+      <input id="entrada-siembra" placeholder="seed code (optional)">
+      <button id="comenzar">begin</button>
+    </div>
+    <div class="historial-semilla" id="historial-semilla" hidden></div>
+    <div class="nota-inicio">press space or tap anywhere on the title to begin</div>
+    <div class="pasos" aria-label="how to play">
+      <div class="paso"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42V24"/><path d="M24 28c-8 0-11-6-11-11 7 0 11 4 11 11z"/><path d="M24 24c6 0 9-4 9-9-6 0-9 3-9 9z"/><path d="M12 42h24"/></svg><b>PLANT</b><span>tap a glowing bed.</span></div>
+      <div class="paso"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7c8 10 13 17 13 24a13 13 0 0 1-26 0c0-7 5-14 13-24z"/></svg><b>TEND</b><span>water, light, shelter from frost.</span></div>
+      <div class="paso"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26"/><path d="M24 26c-9-1-12-9-6-12 3-1 5 1 6 4 1-3 3-5 6-4 6 3 3 11-6 12z"/><path d="M24 36c-5 0-8-3-8-6"/></svg><b>BLOOM</b><span>14 nights, then your poem.</span></div>
+    </div>
+    <details class="reglas"><summary>all the rules</summary>
+    <div class="como">
+      <p><b>1.</b> Click a glowing garden bed to plant the selected word — or pick another in your pouch first.</p>
+      <p><b>2.</b> Water what you want to grow; a lamp speeds a whole row for one night, and fire words feed on it. When frost is forecast, shelter your words — night words don't mind it, and wet words freeze harder. The sky shows tonight and tomorrow: a word still wet when tomorrow's frost comes freezes harder too.</p>
+      <p><b>3.</b> After 14 nights, every word that bloomed becomes your poem. The hoard counts different words, not copies; a grafted word that blooms is worth three, not one. Eight sings, five is enough.</p>
+    </div>
+      <div class="nota">
+      watering also dampens the neighboring beds in the row · grafting two stems
+      grows a word that never existed · whatever blooms stays in the thaw poem
+    </div>
+    </details>
+<div id="estante" class="escondido">
+  <h3>the shelf <span class="estante-cuenta"></span></h3>
+  <div class="estante-aviso" hidden></div>
+  <div class="estante-lista"></div>
+  <div class="estante-transfer">
+    <button type="button" class="estante-copiar" hidden>copy my shelf</button>
+    <button type="button" class="estante-traer" hidden>bring my shelf</button>
+  </div>
+  <div class="estante-pegar" hidden>
+    <p class="estante-pegar-ayuda">paste a shelf you copied in another browser; nothing is run, and entries already here are left alone.</p>
+    <textarea class="estante-texto" aria-label="paste your shelf text here" placeholder="paste your shelf text here"></textarea>
+    <button type="button" class="estante-restaurar">restore</button>
+  </div>
+  <button type="button" class="estante-vaciar" hidden>empty the shelf</button>
+</div>
+    
+  </div>
+</div>
+
+<div class="overlay escondido" id="pantalla-final" role="dialog" aria-modal="true" aria-labelledby="final-titulo">
+  <div class="tarjeta">
+    <h2 id="final-titulo"></h2>
+    <div class="sub" id="final-sub"></div>
+    <div class="sub" id="final-clave"></div>
+    <div class="poema" id="final-poema"></div>
+    <div id="estante-final" class="estante-plegable">
+      <button type="button" class="estante-linea" aria-expanded="false" aria-controls="estante-cuerpo-final">your shelf · <span class="estante-cuenta"></span> · <span class="estante-abrir">open</span></button>
+      <div class="estante-cuerpo" id="estante-cuerpo-final" hidden>
+      <div class="estante-aviso" hidden></div>
+      <div class="estante-lista"></div>
+      <div class="estante-transfer">
+        <button type="button" class="estante-copiar" hidden>copy my shelf</button>
+        <button type="button" class="estante-traer" hidden>bring my shelf</button>
+      </div>
+      <div class="estante-pegar" hidden>
+        <p class="estante-pegar-ayuda">paste a shelf you copied in another browser; nothing is run, and entries already here are left alone.</p>
+        <textarea class="estante-texto" aria-label="paste your shelf text here" placeholder="paste your shelf text here"></textarea>
+        <button type="button" class="estante-restaurar">restore</button>
+      </div>
+      <button type="button" class="estante-vaciar" hidden>empty the shelf</button>
+      </div>
+    </div>
+    <div id="final-jardin"></div>
+    <div class="stats" id="final-stats"></div>
+    <div class="fila" id="fila-final">
+      <button id="leer-poema" class="escondido" aria-pressed="false">read the poem</button>
+      <button id="repetir-siembra">replay this seed</button>
+      <button id="mas-final" aria-expanded="false" aria-controls="fila-mas">more</button>
+    </div>
+    <div class="escondido" id="fila-mas">
+      <div class="stats" id="final-detalle"></div>
+      <div class="fila">
+      <button id="otra-siembra">another seed</button>
+      <button id="copiar-poema">copy the poem</button>
+      <button id="tarjeta-cosecha">share card</button>
+      </div>
+    </div>
+    <div id="tarjeta-caja" class="escondido">
+      <img id="tarjeta-img" alt="the thaw card: this run as one image">
+      <a id="tarjeta-bajar" download="wordhoard-thaw-card.png">save the image</a>
+    </div>
+  </div>
+</div>
+
+<script src="verbo.js"></script>
+<script>
+(function () {
+  'use strict';
+  const V = VERBO;
+  let g = null, modo = 'plantar', semillaElegida = null, injertoSel = [], inspectedPlant = null, bloomEchoes = {}, witherEchoes = {}, graftEchoes = {};
+  // a bloom is the payoff of the whole loop; it deserves a body too.
+  // Golden echo on the bed that night, small flowers in the hoard list.
+  // the hoard collects flowers, not just words: the bloom it earned, on its family stem
+  function hoardFlower() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 32');
+    svg.setAttribute('aria-hidden', 'true');
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      svg.append(el); return el;
+    };
+    add('path', { d: 'M12 31 Q10 22 12 15', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round' });
+    add('path', { d: 'M11 24 Q5 23 6 18 Q11 19 11 24', fill: 'currentColor', opacity: .8 });
+    add('path', { d: 'M12 15 Q4 9 12 2 Q20 9 12 15', fill: '#e8c872' });
+    add('path', { d: 'M12 15 L8 11 M12 15 L16 11', stroke: 'currentColor', 'stroke-width': 1.4 });
+    return svg;
+  }
+
+  // the 14 nights are a season: the moon waxes from new to full at the thaw
+  function moonPicture(day) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.classList.add('luna-svg');
+    const phase = Math.max(0, Math.min(1, (day - 1) / 13)); // night 1 new, night 14 full
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      svg.append(el); return el;
+    };
+    add('circle', { cx: 12, cy: 12, r: 8, fill: '#d8d3b8' });
+    add('circle', { cx: 12 - 16 * phase, cy: 12, r: 8, fill: 'var(--bg)', class: 'luna-sombra' });
+    return svg;
+  }
+
+  // the sky over the garden: stars, the waxing moon, and snow when frost is on
+  let cieloListo = false;
+  function pintarCielo() {
+    const c = $('cielo'); if (!c) return;
+    if (!cieloListo) {
+      cieloListo = true;
+      let x = 17;
+      for (let i = 0; i < 14; i++) {
+        x = (x * 37 + 11) % 100;
+        const s = document.createElement('i'); s.className = 'estrella';
+        s.style.left = x + '%'; s.style.top = ((x * 53 + 7) % 55) + '%';
+        if (i % 4 === 0) s.style.opacity = .35;
+        c.append(s);
+      }
+    }
+    const vieja = c.querySelector('.luna-cielo'); if (vieja) vieja.remove();
+    const luna = moonPicture(g ? g.day : 1); luna.classList.add('luna-cielo'); c.append(luna);
+    c.classList.toggle('helada', !!(g && g.forecast > 0));
+    c.querySelectorAll('.nieve').forEach(n => n.remove());
+    const fuerza = g ? g.forecast : 0;
+    if (fuerza > 0) {
+      const n = fuerza >= 2 ? 30 : 16;
+      let sem = 31;
+      for (let i = 0; i < n; i++) {
+        sem = (sem * 1103515245 + 12345) % 2147483648;
+        const r = sem / 2147483648;
+        const f = document.createElement('i'); f.className = 'nieve';
+        f.style.left = (r * 100).toFixed(1) + '%';
+        f.style.animationDuration = (2.6 + r * 2.8).toFixed(2) + 's';
+        f.style.animationDelay = (-r * 4).toFixed(2) + 's';
+        const sz = 2 + r * 2.2; f.style.width = sz.toFixed(1) + 'px'; f.style.height = (sz * 1.8).toFixed(1) + 'px'; f.style.boxShadow = '0 0 3px #cfe8f288';
+        c.append(f);
+      }
+    }
+  }
+
+  const $ = id => document.getElementById(id);
+  const camasEl = $('camas'), semillasEl = $('semillas'), registroEl = $('registro');
+
+  // A word grows a body: the silhouette is progress, care is visible around it.
+  function plantPicture(p, frostThreat, scarred, theme) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 92');
+    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('planta');
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      svg.append(el); return el;
+    };
+    // theme you can see: each word's MEANING grows a different body.
+    // family keeps the ink color; theme carries the silhouette, so the two
+    // signals never fight: color = how it sounds, shape = what it is about.
+    const themeShapes = {
+      // broad leaves, the classic greenhouse stem
+      leaf: {
+        tier1: ['M59 65 Q32 65 38 50 Q55 48 59 65 M59 57 Q83 55 81 41 Q62 42 59 57', 'fill'],
+        tier2: ['M59 42 Q37 41 41 28 Q56 29 59 42 M59 36 Q78 32 75 21 Q62 23 59 36', 'fill'],
+        bloom: svg => { add('path', { d: 'M60 27 Q44 16 60 8 Q76 16 60 27', fill: '#e8c872' }); add('path', { d: 'M60 27 L52 22 M60 27 L68 22', stroke: 'currentColor', 'stroke-width': 2 }); },
+      },
+      // tongues that curl upward, an ember for a flower
+      flame: {
+        tier1: ['M59 65 Q40 62 43 46 Q55 52 59 65 M59 57 Q76 54 74 40 Q64 46 59 57', 'fill'],
+        tier2: ['M59 42 Q44 39 46 26 Q55 32 59 42 M59 36 Q71 32 69 22 Q62 27 59 36', 'fill'],
+        bloom: svg => { add('path', { d: 'M60 30 Q48 18 60 6 Q72 18 60 30', fill: '#e07a5f' }); add('path', { d: 'M60 26 Q54 18 60 11 Q66 18 60 26', fill: '#e8c872' }); },
+      },
+      // leaves that hang like a willow, a bell of water for a flower
+      tide: {
+        tier1: ['M59 65 Q36 64 40 78 Q53 72 59 65 M59 57 Q80 56 77 70 Q65 64 59 57', 'fill'],
+        tier2: ['M59 42 Q40 42 44 54 Q54 49 59 42 M59 36 Q74 34 71 46 Q63 41 59 36', 'fill'],
+        bloom: svg => { add('path', { d: 'M52 14 Q60 4 68 14 Q70 24 60 26 Q50 24 52 14', fill: '#8ac6d1' }); add('path', { d: 'M60 27 q-3 4 0 5 q3-1 0-5', fill: '#cfe8f2' }); },
+      },
+      // low and wide, close to the ground it came from
+      loam: {
+        tier1: ['M59 70 Q34 74 30 64 Q50 60 59 70 M59 64 Q84 66 86 56 Q68 54 59 64', 'fill'],
+        tier2: ['M59 50 Q40 52 38 42 Q52 40 59 50 M59 44 Q76 44 77 34 Q64 34 59 44', 'fill'],
+        bloom: svg => { add('circle', { cx: 60, cy: 16, r: 9, fill: '#d8b47a' }); add('circle', { cx: 60, cy: 16, r: 3.4, fill: '#8a6a42' }); },
+      },
+      // sparse and starry, at home in the cold: a crescent for a flower
+      night: {
+        tier1: ['M44 53 V63 M39 58 H49 M76 45 V55 M71 50 H81', 'stroke'],
+        tier2: ['M47 31 V41 M42 36 H52 M73 25 V35 M68 30 H78', 'stroke'],
+        bloom: svg => { add('path', { d: 'M64 7 A10 10 0 1 0 64 25 A7.5 7.5 0 1 1 64 7', fill: '#cfcbe8' }); },
+      },
+      // feathers instead of leaves, a plume for a flower
+      wing: {
+        tier1: ['M59 65 L40 54 M59 65 L44 50 M59 57 L78 48 M59 57 L74 44', 'stroke'],
+        tier2: ['M59 42 L44 32 M59 42 L47 28 M59 36 L73 27 M59 36 L70 23', 'stroke'],
+        bloom: svg => { add('path', { d: 'M60 28 L52 10 M60 28 L60 6 M60 28 L68 10', fill: 'none', stroke: '#a8bdd0', 'stroke-width': 2.2, 'stroke-linecap': 'round' }); add('circle', { cx: 60, cy: 27, r: 2.6, fill: '#e8c872' }); },
+      },
+      // facets instead of leaves, a crystal for a flower
+      stone: {
+        tier1: ['M59 65 L38 52 L46 66 Z M59 57 L80 46 L72 60 Z', 'fill'],
+        tier2: ['M59 42 L42 30 L48 43 Z M59 36 L74 24 L68 37 Z', 'fill'],
+        bloom: svg => { add('path', { d: 'M60 6 L68 16 L60 28 L52 16 Z', fill: '#c2cac2', stroke: '#8a928a', 'stroke-width': 1 }); },
+      },
+    };
+    const shape = themeShapes[theme] || themeShapes.leaf;
+    const stage = Math.min(p.stage, 3), top = [76, 58, 37, 24][stage];
+    add('ellipse', { cx: 60, cy: 84, rx: 31, ry: 4, fill: p.water ? '#568e9a' : '#4e4430', opacity: .5 });
+    if (!stage) add('ellipse', { cx: 60, cy: 76, rx: 6, ry: 4, fill: 'currentColor', transform: 'rotate(-25 60 76)' });
+    else {
+      add('path', { d: 'M60 82 Q55 60 60 ' + top, fill: 'none', stroke: 'currentColor', 'stroke-width': theme === 'night' ? 1.8 : 2.5, 'stroke-linecap': 'round' });
+      const tier = ([d, mode], op) => {
+        if (mode === 'fill') add('path', { d, fill: 'currentColor', opacity: op });
+        else add('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', opacity: op });
+      };
+      tier(shape.tier1, .8);
+      if (stage >= 2) tier(shape.tier2, .7);
+      if (stage === 3) shape.bloom(svg);
+      // a graft-born word grows with its head start visible: a gold fork at the base
+      if (g && g.vigorous && g.vigorous[p.word]) add('path', { d: 'M50 82 L60 74 L70 82', fill: 'none', stroke: '#e8c872', 'stroke-width': 1.8, 'stroke-linecap': 'round', opacity: .9 });
+    }
+    // the gamble made visible: a wet word the frost will bite unsheltered shows frozen droplets
+    const gotaHelada = p.water && frostThreat && !p.sheltered;
+    if (p.water) for (let n = 0; n < Math.min(3, p.water); n++) {
+      const x = 14 + n * 10;
+      add('path', { d: 'M' + x + ' 71 q-5 7 0 8 q5-1 0-8', fill: gotaHelada ? '#cfe8f2' : '#8ac6d1', stroke: gotaHelada ? '#9fd4e0' : 'none', 'stroke-width': gotaHelada ? 1 : 0, class: gotaHelada ? 'gota-helada' : '' });
+      if (gotaHelada) add('path', { d: 'M' + x + ' 66 V63 M' + (x - 2) + ' 64.5 H' + (x + 2), stroke: '#9fd4e0', 'stroke-width': 1, 'stroke-linecap': 'round', class: 'gota-helada' });
+    }
+    if (p.lit) {
+      add('circle', { cx: 99, cy: 16, r: 7, fill: '#e8c872' });
+      add('path', { d: 'M99 3 V6 M99 26 V29 M86 16 H89 M109 16 H112', stroke: '#e8c872', 'stroke-width': 1.5 });
+    }
+    if (p.sheltered) add('path', { d: 'M19 70 V19 Q60 -3 101 19 V70 M19 20 H101', fill: 'none', stroke: '#b3d7cd', 'stroke-width': 1.5, opacity: .7 });
+    // a frost it lived through leaves a bite: pale nicks on the stem until it blooms
+    if (scarred && stage >= 1) {
+      add('path', { d: 'M54 52 l6 -3 M53 58 l7 -3 M55 46 l5 -2', stroke: '#b3d7cd', 'stroke-width': 1.6, 'stroke-linecap': 'round', opacity: .85, class: 'cicatriz' });
+    }
+    // frost you can see: ice on the threatened plant, or on the glass that holds it off
+    if (frostThreat) {
+      const ice = p.sheltered
+        ? [[30, 12], [88, 10]] // on the shelter glass
+        : [[30, 30], [88, 54]]; // on the plant itself
+      ice.forEach(([x, y]) => {
+        add('path', { d: 'M' + x + ' ' + (y - 5) + ' V' + (y + 5) + ' M' + (x - 5) + ' ' + y + ' H' + (x + 5), stroke: '#9fd4e0', 'stroke-width': 1.5, 'stroke-linecap': 'round', class: p.sheltered ? 'escarcha-refugio' : 'escarcha-planta' });
+      });
+    }
+    return svg;
+  }
+
+  // the flower a bloomed word leaves behind for the night: full bloom, golden,
+  // no care markers — it needs nothing anymore
+  function bloomEchoPicture() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 92');
+    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('planta', 'eco');
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      svg.append(el); return el;
+    };
+    add('path', { d: 'M60 82 Q55 60 60 32', fill: 'none', stroke: '#e8c872', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: .5 });
+    add('path', { d: 'M59 62 Q36 60 40 46 Q56 46 59 62 M59 54 Q80 50 77 38 Q62 40 59 54', fill: '#e8c872', opacity: .35 });
+    add('path', { d: 'M60 30 Q42 17 60 6 Q78 17 60 30', fill: '#e8c872' });
+    add('path', { d: 'M60 30 L50 24 M60 30 L70 24', stroke: '#e8c872', 'stroke-width': 2 });
+    return svg;
+  }
+
+  // the stem the frost took: bent, colorless, one leaf fallen — it stays the night
+  function witheredFlower() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 32');
+    svg.setAttribute('aria-hidden', 'true');
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      svg.append(el); return el;
+    };
+    add('path', { d: 'M12 31 Q12 22 7 18', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round' });
+    add('path', { d: 'M7 18 Q2 17 2 21 Q6 22 7 18', fill: 'currentColor', opacity: .7 });
+    add('ellipse', { cx: 17, cy: 30, rx: 2.4, ry: 1.2, fill: 'currentColor', opacity: .4, transform: 'rotate(-20 17 30)' });
+    return svg;
+  }
+
+  // the birth a graft leaves behind for the night: two tendrils intertwined
+  // where the parents stood, meeting in one spark — the word that never existed
+  function graftEchoPicture() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 92');
+    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('planta', 'eco', 'injerto-echo');
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      svg.append(el); return el;
+    };
+    add('ellipse', { cx: 60, cy: 84, rx: 26, ry: 4, fill: '#4e4430', opacity: .5 });
+    add('path', { d: 'M52 82 Q38 68 54 56 Q70 44 58 30', fill: 'none', stroke: '#e8c872', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: .7 });
+    add('path', { d: 'M68 82 Q82 68 66 56 Q50 44 62 30', fill: 'none', stroke: '#8ac6d1', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: .7 });
+    add('circle', { cx: 60, cy: 25, r: 4, fill: '#e8e2a0', opacity: .9 });
+    return svg;
+  }
+
+  function witherEchoPicture() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 92');
+    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('planta', 'eco', 'marchita');
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      svg.append(el); return el;
+    };
+    add('ellipse', { cx: 60, cy: 84, rx: 31, ry: 4, fill: '#4e4430', opacity: .5 });
+    add('path', { d: 'M60 82 Q58 60 44 52', fill: 'none', stroke: '#7a7264', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+    add('path', { d: 'M44 52 Q30 50 27 62 Q40 63 44 52', fill: '#7a7264', opacity: .75 });
+    add('ellipse', { cx: 78, cy: 80, rx: 6, ry: 3, fill: '#7a7264', opacity: .45, transform: 'rotate(-20 78 80)' });
+    return svg;
+  }
+
+  function empezar(codigo) {
+    g = V.newGame(codigo);
+    // a new run replaces the one in progress, it never stacks on it
+    corrida = { code: g.code, actions: [] };
+    guardarCorrida();
+    modo = 'plantar'; semillaElegida = g.pouch[0] || null; injertoSel = []; inspectedPlant = null; bloomEchoes = {}; witherEchoes = {}; graftEchoes = {};
+    if (semillaElegida) pista(semillaElegida); // the card should name the selected seed from the start
+    logPrevio = 0;
+    $('pantalla-inicio').classList.add('escondido');
+    $('pantalla-final').classList.add('escondido');
+    $('app').inert = false;
+    $('app').classList.remove('escondido');
+    window.scrollTo(0, 0);
+    render(true);
+  }
+
+  let logPrevio = 0;
+
+  // the poem being written: the same lines the thaw prints, read from the same
+  // engine call, so what the player sees while playing is what the thaw says.
+  function pintarPoemaEnCurso() {
+    const hist = document.getElementById('franja-historial');
+    if (hist && g) {
+      const h = historialDe(g.code);
+      hist.textContent = h ? ' · your best here: ' + h.best : '';
+    }
+    const caja = $('poema-en-curso');
+    if (!caja || !g) return;
+    // the budget line and the fade belong to the strip, not to the poem: they
+    // are set on every render, even the empty one, so the strip never changes
+    // height because of what the poem happens to say
+    const presupuesto = $('presupuesto-verso');
+    // the hoard is worth what the ending will say, counted the same way: the
+    // player should not have to scroll to find out what the run is worth
+    const valorHoard = () => {
+      const kept = [...new Set(g.poem)];
+      const bornHere = new Set((g.bloomRecords || []).filter(r => r.grafted).map(r => r.word));
+      return kept.length + 2 * kept.filter(w => bornHere.has(w)).length;
+    };
+    const lineaHoard = () => {
+      const v = valorHoard();
+      return v > 0 ? 'the hoard · value ' + v + (v < 8 ? ' · 8 sings' : '') : '';
+    };
+    const fijarPresupuesto = (texto) => {
+      if (!presupuesto) return;
+      const hoard = lineaHoard();
+      const t = $('presupuesto-texto'), h = $('hoard-linea');
+      if (t) t.textContent = texto || '';
+      if (h) h.textContent = hoard;
+      presupuesto.hidden = !texto && !hoard;
+    };
+    const marcarCorte = () => {
+      const franjaCaja = document.getElementById('caja-poema');
+      if (!franjaCaja) return;
+      requestAnimationFrame(() => {
+        const ultima = caja.lastElementChild;
+        const abajo = ultima ? ultima.getBoundingClientRect().bottom : 0;
+        const borde = caja.getBoundingClientRect().bottom;
+        franjaCaja.classList.toggle('corta', abajo > borde + 1);
+      });
+    };
+    if (!g.over && !g.poem.length) {
+      caja.innerHTML = '<div class="vacio">no flower yet: the poem starts with the first bloom.</div>';
+      fijarPresupuesto(g.actions > 0 ? 'next verse · 0 of 16 letters' : '');
+      marcarCorte();
+      return;
+    }
+    const lines = g.over && g.ending ? g.ending.lines : V.composePoem(g);
+    const hero = V.heroVerse(g);
+    // at the thaw the poem is read in one box, not two: the strip steps aside
+    const franja = document.getElementById('caja-poema');
+    if (franja) franja.classList.toggle('escondido', !!g.over);
+    // the verse is built by theme, up to 3 words and 16 letters: show the theme
+    // and what is left of the budget, so the next planting can be predicted
+    const wordsOf = l => (l.match(/«[^»]+»/g) || []).map(x => x.slice(1, -1));
+    const themeOfWord = w => {
+      const rec = (g.bloomRecords || []).find(r => r.word === w);
+      return rec && rec.theme ? rec.theme : V.themeOf(w, g);
+    };
+    let lastBudget = 0;
+    let lastWords = 0;
+    const html = lines.map(l => {
+      const ws = wordsOf(l);
+      const themes = [...new Set(ws.map(themeOfWord))];
+      const one = ws.length && themes.length === 1 ? themes[0] : null;
+      const plain = !!(one && ws.length && l !== hero && !/child of|never heard before|winter keeps/.test(l));
+      const letters = ws.join('').length;
+      if (plain) { lastBudget = letters; lastWords = ws.length; }
+      // only a verse line carries a theme; the frost line, the born line and the
+      // closing line name themselves instead of borrowing a theme
+      const rotulo = rotuloDeVerso(l, g);
+      const tag = plain ? '<span class="tema-verso">' + one + ' · ' + letters + '/16</span>'
+        : (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '');
+      return '<div class="linea">' + tag + '<div class="verso' + (l === hero ? ' verso-helada' : '') + '">' + l + '</div></div>';
+    }).join('');
+    // the budget is a fixed line under the verses: it never scrolls with them,
+    // so the number the player is watching is always in the same place
+    const openVerse = lastWords < 3 && lastBudget < 16;
+    const abierto = !g.over && g.actions > 0;
+    fijarPresupuesto(abierto ? (openVerse ? lastBudget + ' of 16 letters' : 'next verse · 0 of 16 letters') : '');
+    // the scroll always opens on the first line, and the fade appears only when
+    // there is more below the four rows the strip reserves
+    const antes = caja.dataset.lineas;
+    caja.innerHTML = html;
+    if (antes !== String(lines.length)) { caja.scrollTop = 0; caja.dataset.lineas = String(lines.length); }
+    // the fade says there is a row below the four the strip shows; a row that
+    // fits is never marked as cut
+    marcarCorte();
+  }
+
+  function render(primero) {
+    pintarPoemaEnCurso();
+    $('dia').textContent = g.over ? 'thaw' : g.day;
+    $('dia-label').textContent = g.over ? 'the' : 'night';
+    $('dia-max').textContent = g.over ? ' has come' : ' / 14';
+    const lunaEl = $('luna');
+    lunaEl.innerHTML = '';
+    lunaEl.append(moonPicture(Math.min(g.day, 14)));
+    lunaEl.setAttribute('role', 'img');
+    lunaEl.setAttribute('aria-label', g.over ? 'full moon: the thaw' : 'waxing moon, night ' + g.day + ' of 14');
+    $('acciones-restantes').textContent = '●'.repeat(g.actions) + '○'.repeat(V.ACTIONS_PER_DAY - g.actions);
+    $('acciones-numero').textContent = g.actions + '/' + V.ACTIONS_PER_DAY;
+    $('codigo').textContent = g.code;
+    const focusedKey = document.activeElement && document.activeElement.dataset.focusKey;
+    const pr = $('pronostico');
+    if (g.forecast > 0) { pr.textContent = 'frost, force ' + g.forecast; pr.className = 'pronostico-frio'; }
+    else { pr.textContent = 'calm night'; pr.className = 'pronostico-calma'; }
+    const mn = $('manana');
+    if (g.over || g.day >= V.DAYS) { mn.textContent = 'the thaw'; mn.className = 'pronostico-deshielo'; }
+    else {
+      const fM = g.sky ? g.sky[g.day] : 0;
+      if (fM > 0) { mn.textContent = 'frost, force ' + fM; mn.className = 'pronostico-frio'; }
+      else { mn.textContent = 'clear'; mn.className = 'pronostico-calma'; }
+    }
+    camasEl.classList.toggle('helada', g.forecast > 0);
+    camasEl.classList.toggle('helada-fuerte', g.forecast >= 2);
+    pintarCielo();
+
+    // beds
+    camasEl.innerHTML = '';
+    g.beds.forEach((p, i) => {
+      const d = document.createElement('button');
+      d.type = 'button'; d.dataset.focusKey = 'bed:' + i;
+      const amenazaHelada = !!p && g.forecast > 0 && V.frostDamage(g, p) > 0;
+      // the bite, counted ahead of the night so the water decision shows its
+      // cost: sheltered words are safe; during the day wetAtDusk is gone, so
+      // frostDamage reads the water on the word right now — watering a
+      // threatened word deepens the number the moment you commit to it
+      const mordidaNoche = !!p && !p.sheltered && g.forecast > 0 ? V.frostDamage(g, p) : 0;
+      // the dry side of the same decision: water is scarce, so the garden says
+      // who pays for going without tonight (the engine counts age at dusk)
+      const sedNoche = !!p && p.water === 0 && p.traits.thirst > 0 && p.age >= 1;
+      // the other side of the night: a watered word that this night's growth will carry to bloom
+      // the frost strikes before the dawn bloom: a word it would kill tonight does not bloom
+      const florNoche = !!p && p.water > 0 && p.stage < 4 && !(mordidaNoche > 0 && mordidaNoche >= p.health) && (function () {
+        const th = V.plantTheme(p, g);
+        return p.progress + 1 + (p.lit && th !== 'night' ? 1 : 0) + (p.lit && th === 'flame' ? 1 : 0) >= V.stageCost(p.traits) * 4;
+      })();
+      // with the lamp armed, each word says what the light would buy it
+      // tonight: light only pays on watered words (flame words feast), and a
+      // dry word can still be watered after the lamp — the fact, not a nudge
+      const luzInfo = (modo === 'luz' && p && !p.lit && V.plantTheme(p, g) !== 'night')
+        ? (p.water > 0
+            ? (V.plantTheme(p, g) === 'flame' ? ', would feed on the light tonight' : ', would grow faster under the light tonight')
+            : ', dry — the light pays only if it is watered tonight too')
+        : '';
+      // with water armed, a dry word says who else its watering would wet:
+      // the row's neighbors catch a sip — free growth, or a deeper frost bite
+      const riegoInfo = (modo === 'regar' && p && p.water <= 0 && g.actions > 0)
+        ? (() => {
+            const row = Math.floor(i / 3);
+            const vec = [i - 1, i + 1].filter(n => n >= 0 && n < V.BEDS && Math.floor(n / 3) === row && g.beds[n] && g.beds[n].water < 1);
+            if (!vec.length) return '';
+            const nombres = vec.map(n => g.beds[n].word);
+            const amen = vec.filter(n => { const q = g.beds[n]; return !q.sheltered && g.forecast > 0 && V.frostDamage(g, q) > 0; });
+            return ', watering it would also dampen «' + nombres.join('», «') + '»' + (amen.length ? ' — wet, the frost would bite harder tonight' : '');
+          })()
+        : '';
+      const fueraDeTiempo = !!p && bloomEstimate(p.word, p).lit > V.DAYS - g.day + 1;
+      const mordida = !!p && !!p.scarred;
+      d.setAttribute('aria-label', 'bed ' + (i + 1) + (p ? ', ' + p.word + ', ' + V.STAGES[Math.min(p.stage, 3)] + ', health ' + p.health + ', water ' + p.water + (p.lit ? ', lit' : ', unlit') + (p.sheltered ? ', sheltered' : ', unsheltered') + (mordida ? ', frost-bitten' : '') + (p && amenazaHelada ? (p.sheltered ? ', frost held off by the shelter' : (mordidaNoche >= p.health ? ', the frost tonight would kill it (−' + mordidaNoche + ')' : ', frost threatens it tonight (−' + mordidaNoche + ')') + (p.water > 0 ? ' and the water on it is freezing' : '')) : '') + (sedNoche ? ', will go thirsty tonight' : '') + (florNoche ? ', will bloom tonight' : '') + (fueraDeTiempo ? ', too late to bloom before the thaw' : '') + luzInfo + riegoInfo + (injertoSel.includes(i) ? ', chosen for the graft' : '') : bloomEchoes[i] ? ', empty — «' + bloomEchoes[i] + '» bloomed here and is safe in the hoard' : witherEchoes[i] ? ', empty — «' + witherEchoes[i] + '» went dark here this night' + (camaCongelada(i) ? '; the bed lies frozen — it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') : '') : !bloomEchoes[i] && camaCongelada(i) ? ', empty — the bed lies frozen from the frost; it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') : graftEchoes[i] ? ', empty — «' + graftEchoes[i].a + '» and «' + graftEchoes[i].b + '» intertwined here into «' + graftEchoes[i].w + '»' : ', empty'));
+      d.className = 'cama' + (injertoSel.includes(i) ? ' seleccionada' : '') + (esObjetivo(p, i) ? ' objetivo' : '') + (!p && camaCongelada(i) ? ' congelada' : '');
+      if (p) {
+        const pre = plantPicture(p, amenazaHelada, mordida, V.plantTheme(p, g));
+        d.classList.add('growing', 'fam-' + p.traits.fam);
+        if (p.water) d.classList.add('watered');
+        if (p.lit) d.classList.add('sunlit');
+        if (p.health <= 2) d.classList.add('ailing');
+        if (sedNoche) d.classList.add('sedienta');
+        if (florNoche) d.classList.add('florece');
+        // between healthy and ailing there was no read: a word that lost
+        // health without reaching the ailing threshold now fades a little
+        const maxSalud = (g.vigorous && g.vigorous[p.word]) ? 5 : 4;
+        if (p.health > 2 && p.health < maxSalud) d.classList.add('magullada');
+        const w = document.createElement('div');
+        w.className = 'palabra fam-' + p.traits.fam;
+        w.textContent = p.word;
+        const st = document.createElement('div');
+        st.className = 'estado';
+        const marcas = [];
+        // name the growth stage: the glyph alone does not say how close
+        // the word is to blooming, and 'stem' is what grafting asks for
+        marcas.push(V.STAGES[Math.min(p.stage, 3)]);
+        marcas.push('health ' + '•'.repeat(Math.max(0, p.health)));
+        if (p.water > 0) marcas.push('≈' + p.water);
+        if (p.lit) marcas.push('◉');
+        if (p.sheltered) marcas.push('sheltered');
+        if (florNoche) marcas.push('✿ blooms tonight');
+        if (fueraDeTiempo) marcas.push('too late to bloom');
+        st.textContent = marcas.join(' · ');
+        const av = document.createElement('div');
+        // one notice per bed, the most urgent: a bed that grows a second line
+        // pushes its own row and the third row of the board off the screen.
+        // The rest is not lost: it waits in the bed's label (title + aria-label)
+        const avisos = [];
+        if (mordidaNoche > 0) avisos.push({ orden: mordidaNoche >= p.health ? 0 : 1, cls: 'aviso-helada' + (mordidaNoche >= p.health ? ' mortal' : ''), txt: mordidaNoche >= p.health ? 'the frost would take it (−' + mordidaNoche + ')' : 'the frost will bite tonight (−' + mordidaNoche + ')' });
+        if (sedNoche) avisos.push({ orden: 2, cls: 'aviso-sed', txt: 'it will go thirsty tonight (−1)' });
+        avisos.sort((a, b) => a.orden - b.orden);
+        av.className = avisos.length ? avisos[0].cls : 'aviso-helada';
+        av.textContent = avisos.length ? avisos[0].txt : '';
+        if (avisos.length > 1) d.title = avisos.map(a => a.txt).join(' · ');
+        const tm = document.createElement('div');
+        tm.className = 'tema';
+        tm.textContent = V.plantTheme(p, g);
+        d.append(pre, tm, w, st, av);
+      } else if (bloomEchoes[i]) {
+        // the bed where a word just bloomed keeps its flower this night:
+        // the success stays where the player can see it before the bed frees up
+        d.append(bloomEchoPicture());
+        const w = document.createElement('div');
+        w.className = 'palabra eco-word';
+        w.textContent = bloomEchoes[i];
+        const st = document.createElement('div');
+        st.className = 'estado';
+        st.textContent = 'safe in the hoard';
+        const tm = document.createElement('div');
+        tm.className = 'tema';
+        tm.textContent = V.themeOf(bloomEchoes[i], g);
+        d.append(tm, w, st);
+      } else if (witherEchoes[i]) {
+        // the bed where the frost won keeps the withered stem this night:
+        // the loss stays where the player can see it before the bed frees up
+        d.append(witherEchoPicture());
+        const w = document.createElement('div');
+        w.className = 'palabra marchita-word';
+        w.textContent = witherEchoes[i];
+        const st = document.createElement('div');
+        st.className = 'estado';
+        st.textContent = 'went dark this night';
+        d.append(w, st);
+      } else if (camaCongelada(i)) {
+        // two nights of ice where the frost won: the empty bed itself says
+        // why nothing can be planted here
+        const v = document.createElement('div');
+        v.className = 'vacia escarcha-cama';
+        v.textContent = '· · ·\n· · ·\n· · ·';
+        v.style.whiteSpace = 'pre';
+        v.style.lineHeight = '1.4';
+        v.style.paddingBottom = '18px';
+        d.append(v);
+        const st = document.createElement('div');
+        st.className = 'estado';
+        st.textContent = 'frozen by the frost';
+        d.append(st);
+      } else if (graftEchoes[i]) {
+        // the beds where two stems intertwined keep their tendrils this night:
+        // the birth stays where the player can see it before the beds free up
+        d.append(graftEchoPicture());
+        const w = document.createElement('div');
+        w.className = 'palabra eco-word';
+        w.textContent = graftEchoes[i].w;
+        const st = document.createElement('div');
+        st.className = 'estado';
+        st.textContent = 'born here this night';
+        d.append(w, st);
+      } else {
+        const v = document.createElement('div');
+        v.className = 'vacia';
+        v.textContent = '· · ·\n· · ·\n· · ·';
+        v.style.whiteSpace = 'pre';
+        v.style.lineHeight = '1.4';
+        v.style.paddingBottom = '18px';
+        d.append(v);
+      }
+      d.onclick = () => clicCama(i);
+      camasEl.append(d);
+    });
+
+    // seeds
+    // the wind can refill an empty pouch overnight, and a selected seed can be lost
+    // overnight too: keep the selection on a seed that is actually in the pouch
+    if (g.pouch.length && !g.over && (!semillaElegida || !g.pouch.includes(semillaElegida))) { semillaElegida = g.pouch[0]; pista(semillaElegida); }
+    semillasEl.innerHTML = '';
+    if (!g.pouch.length) semillasEl.innerHTML = '<span style="color:var(--dim);font-size:12px">empty — wait for the wind</span>';
+    g.pouch.forEach((w, seedIndex) => {
+      const s = document.createElement('button');
+      s.type = 'button'; s.dataset.focusKey = 'seed:' + seedIndex;
+      s.setAttribute('aria-pressed', String(w === semillaElegida));
+      const tarde = !g.over && muyTarde(w); // the pouch shows at a glance what can no longer bloom
+      s.className = 'semilla fam-' + V.familyOf(w) + (w === semillaElegida ? ' elegida' : '') + (g.vigorous[w] ? ' vigorosa' : '') + (tarde ? ' tarde' : '');
+      s.textContent = w;
+      { const tr = V.traits(w), est = bloomEstimate(w);
+        s.dataset.rasgos = est.remaining + 'n \u00b7 thirst ' + tr.thirst + ' \u00b7 frost ' + tr.hardiness;
+        s.setAttribute('aria-label', w + ', blooms in about ' + est.remaining + ' watered nights, thirst ' + (tr.thirst === 0 ? 'none' : tr.thirst === 1 ? 'normal' : 'high') + ', resists frost ' + tr.hardiness + (g.vigorous[w] ? ', vigorous' : '') + (tarde ? ', too late to bloom' : '')); }
+      s.onclick = () => { semillaElegida = w; modo = 'plantar'; pista(w); render(); };
+      semillasEl.append(s);
+    });
+
+    // Refresh the last inspected word after growth, loss, or a new night.
+    // the graft preview: the child-to-be, with the vigorous head start and
+    // the first parent's theme the engine would actually give it
+    if (modo === 'injertar' && injertoSel.length === 2 && g.beds[injertoSel[0]] && g.beds[injertoSel[1]]) {
+      const pa2 = g.beds[injertoSel[0]].word, pb2 = g.beds[injertoSel[1]].word;
+      const born = V.blend(pa2, pb2);
+      const bt = V.traits(born);
+      const btheme = V.plantTheme(g.beds[injertoSel[0]], g);
+      const bsed = bt.thirst === 0 ? 'none' : bt.thirst === 1 ? 'normal' : 'high';
+      const brate = btheme === 'flame' ? 3 : btheme === 'night' ? 1 : 2;
+      const brem = Math.max(1, V.stageCost(bt) * 4 - 2);
+      const blit = Math.ceil(brem / brate);
+      $('pista').innerHTML = 'would be born: «<b>' + born + '</b>» · ' + (THEME_BLURB[btheme] || 'a word') +
+        ' · thirst ' + bsed + ' · resists frost ' + bt.hardiness +
+        ' · blooms in ~' + brem + ' watered nights (' + blit + ' with light every night)' +
+        (blit > V.DAYS - g.day + 1 ? ' · <b>too late: it would not bloom before the thaw</b>' : '') +
+        ' · <b>vigorous</b> · child of «' + pa2 + '» and «' + pb2 + '» · <b>each bloom adds 3 hoard value, instead of 1</b>' +
+        '<div class="graft-choices"><section><strong>KEEP THE PARENTS</strong>' + injertoSel.map(i => {
+          const p = g.beds[i], e = bloomEstimate(p.word, p), total = V.stageCost(p.traits) * 4;
+          return '<span class="graft-line">«' + p.word + '» · ' + (p.grafted ? 3 : 1) + ' value / bloom<br>~' + e.lit + ' more lit + watered night' + (e.lit === 1 ? '' : 's') +
+            '<meter min="0" max="' + total + '" value="' + Math.min(total, p.progress) + '" aria-label="' + p.word + ' growth already earned"></meter></span>';
+        }).join('') + '<small>No graft cost. Keep tending both.</small></section>' +
+        '<section><strong>GRAFT INTO «' + born + '»</strong><span class="graft-line">3 value / bloom<br>~' + blit + ' lit + watered night' + (blit === 1 ? '' : 's') + ' after planting' +
+        '<meter min="0" max="' + (V.stageCost(bt) * 4) + '" value="2" aria-label="new graft growth head start"></meter></span>' +
+        '<small>Both parents go. Costs 2 actions, then 1 to plant. Progress bars show growth already earned. Estimates assume care. Frost may still kill. The first word lends its head and its nature — swap the picks to grow the other child.</small></section></div>' +
+        '<span class="graft-now">' + (g.actions === 3
+          ? 'THIS NIGHT: graft + plant uses all 3 actions. The child starts dry: no growth tonight, and no action left for light or shelter.'
+          : 'THIS NIGHT: graft uses your last 2 actions. The child stays safe in the pouch; you cannot plant it until tomorrow.') + '</span>';
+    }
+    // A removed plant must never leave a ghost description behind.
+    else if (inspectedPlant && g.beds.includes(inspectedPlant)) pista(inspectedPlant.word, inspectedPlant);
+    else if (semillaElegida && g.pouch.includes(semillaElegida)) pista(semillaElegida);
+    else { inspectedPlant = null; $('pista').textContent = 'the pouch is empty — click a planted word to inspect it.'; }
+
+    // buttons
+    document.querySelectorAll('#acciones button[data-modo]').forEach(b => {
+      const m = b.dataset.modo;
+      b.classList.toggle('activo', modo === m);
+      b.setAttribute('aria-pressed', String(modo === m));
+      // with an empty pouch, plant is still the way to open a planted word's
+      // card: keep it armed as the inspect mode instead of greying it out
+      b.disabled = g.over || g.actions <= 0 || (m === 'injertar' && g.actions < 2) ||
+        (m === 'plantar' && !g.pouch.length && !g.beds.some(Boolean));
+      if (m === 'injertar') {
+        if (modo === 'injertar' && injertoSel.length === 2 && g.beds[injertoSel[0]] && g.beds[injertoSel[1]]) {
+          b.textContent = 'graft «' + V.blend(g.beds[injertoSel[0]].word, g.beds[injertoSel[1]].word) + '» (2) →';
+          b.classList.add('pulsa');
+        } else { b.textContent = 'graft (2)'; b.classList.remove('pulsa'); }
+      }
+    });
+    $('noche').disabled = g.over;
+    actualizarDeshacer();
+    // the hoard: a row of flowers earned, each on its family stem — the payoff accumulates visibly
+    const cajaTesoro = $('caja-tesoro');
+    if (g.poem.length) {
+      const kept = [...new Set(g.poem)];
+      const tesoroEl = $('tesoro');
+      // the hoard counts words, not copies, and a born word is worth three once:
+      // the same rule the ending uses, so the panel never disagrees with it
+      const bornHere = new Set(g.bloomRecords.filter(r => r.grafted).map(r => r.word));
+      const hoardValue = kept.length + 2 * kept.filter(w => bornHere.has(w)).length;
+      cajaTesoro.querySelector('h3').textContent = 'the hoard · value ' + hoardValue;
+      tesoroEl.innerHTML = '';
+      kept.forEach(w => {
+        const chip = document.createElement('span');
+        chip.className = 'tesoro-flor fam-' + V.familyOf(w) + (g.bloomRecords.some(r => r.word === w && r.scarred) ? ' marcada' : '');
+        chip.append(hoardFlower());
+        const word = document.createElement('b');
+        const records = g.bloomRecords.filter(x => x.word === w);
+        const blooms = records.length;
+        const contribution = 1 + (records.some(record => record.grafted) ? 2 : 0);
+        word.textContent = '«' + w + '»';
+        const value = document.createElement('small');
+        value.style.cssText = 'color:#86b58a;font-size:11px;font-style:normal';
+        value.textContent = (blooms > 1 ? blooms + ' blooms · ' : '') + contribution + ' value';
+        chip.append(word, value);
+        tesoroEl.append(chip);
+      });
+      tesoroEl.setAttribute('aria-label', 'the hoard: ' + kept.map(w => '«' + w + '»' + (g.bloomRecords.some(r => r.word === w && r.scarred) ? ' (frost-marked)' : '')).join(', ') + (g.poem.length > kept.length ? ' — ' + g.poem.length + ' blooms' : '') + ' — hoard value ' + hoardValue);
+      if (g.poem.length > kept.length) {
+        const cuenta = document.createElement('span');
+        cuenta.className = 'tesoro-cuenta';
+        cuenta.textContent = '(' + g.poem.length + ' blooms)';
+        tesoroEl.append(cuenta);
+      }
+      cajaTesoro.classList.remove('escondido');
+    } else {
+      cajaTesoro.classList.add('escondido');
+    }
+    consejo();
+
+    // log
+    registroEl.innerHTML = '';
+    g.log.forEach((linea, idx) => {
+      const div = document.createElement('div');
+      const nueva = idx >= logPrevio;
+      div.className = nueva ? 'nueva' : '';
+      if (/went dark|went thirsty|frost hit/.test(linea)) div.className += ' mala';
+      if (/bloomed|was born/.test(linea)) div.className += ' buena';
+      div.textContent = linea;
+      registroEl.append(div);
+    });
+    registroEl.scrollTop = registroEl.scrollHeight;
+    logPrevio = g.log.length;
+
+    if (g.over) mostrarFinal();
+    else if (primero) camasEl.querySelector('.cama').focus({ preventScroll: true });
+    else if (focusedKey) {
+      const target = [...document.querySelectorAll('[data-focus-key]')].find(el => el.dataset.focusKey === focusedKey);
+      if (target) target.focus({ preventScroll: true });
+    }
+  }
+
+  // Shared by the seed card and planting targets, including a graft's head start.
+  function bloomEstimate(w, plant) {
+    const theme = plant ? V.plantTheme(plant, g) : V.themeOf(w, g);
+    const rate = theme === 'flame' ? 3 : theme === 'night' ? 1 : 2;
+    const progress = plant ? plant.progress : g.vigorous[w] ? 2 : 0;
+    const remaining = Math.max(1, V.stageCost(V.traits(w)) * 4 - progress);
+    return { remaining, lit: Math.ceil(remaining / rate), rate };
+  }
+  function muyTarde(w) {
+    return bloomEstimate(w).lit > V.DAYS - g.day + 1;
+  }
+
+  // a bed the frost killed on lies frozen for two nights: the loss costs
+  // space and time, not only the word
+  function camaCongelada(i) { return !!(g.frozenBeds && g.frozenBeds[i] >= g.day); }
+
+  function esObjetivo(p, i) {
+    if (g.over || g.actions <= 0) return false;
+    if (modo === 'plantar') return !p && !camaCongelada(i) && g.pouch.length > 0 && !muyTarde(semillaElegida || g.pouch[0]);
+    // glow means "this action would change something tonight"
+    if (modo === 'regar') return !!p && p.water <= 0;
+    if (modo === 'luz') return !!p && !p.lit && V.plantTheme(p, g) !== 'night'; // light does nothing for night words
+    if (modo === 'abrigar') return !!p && !p.sheltered && V.frostDamage(g, p) > 0;
+    if (modo === 'injertar') return !!p && p.stage >= 2;
+    if (modo === 'podar') return !!p && muyTarde(p.word); // the ones that will never bloom are the ones worth cutting
+    return false;
+  }
+
+  function consejo() {
+    if (g.over) { $('guia').textContent = ''; $('noche').classList.remove('listo'); return; }
+    const plants = g.beds.filter(Boolean);
+    const unwatered = plants.filter(p => p.water <= 0);
+    const grown = plants.filter(p => p.stage >= 2);
+    // shelter advice names only the words the frost would actually hurt
+    const needsShelter = plants.filter(p => !p.sheltered && V.frostDamage(g, p) > 0);
+    // light only feeds non-night words; lighting a night word is a wasted action
+    const lightable = plants.filter(p => !p.lit && V.plantTheme(p, g) !== 'night');
+    let msg;
+    if (g.actions <= 0) {
+      // every other branch would push an action the player cannot take
+      msg = 'out of actions — end the night →';
+    } else if (modo === 'regar' && unwatered.length) {
+      msg = 'water armed — now click one of the glowing words; it grows tonight.';
+      // row watering splashes the neighbors: name the hidden cost first — a
+      // frost-threatened neighbor catches the damp and freezes harder tonight
+      const mojados = [];
+      let comparte = false;
+      for (let i = 0; i < V.BEDS; i++) {
+        const p = g.beds[i];
+        if (!p || p.water > 0) continue;
+        for (const n of [i - 1, i + 1]) {
+          if (n < 0 || n >= V.BEDS || Math.floor(n / 3) !== Math.floor(i / 3)) continue;
+          const q = g.beds[n];
+          if (!q || q.water >= 1) continue;
+          comparte = true;
+          if (!q.sheltered && g.forecast > 0 && V.frostDamage(g, q) > 0 && !mojados.includes(q.word)) mojados.push(q.word);
+        }
+      }
+      if (mojados.length) msg += ' Careful: the damp would also reach «' + mojados.join('», «') + '» — wet, it would freeze harder tonight.';
+      else if (comparte) msg += ' Its row neighbors catch a sip of the damp for free.';
+    } else if (modo === 'luz' && lightable.length) {
+      // name what the lamp would buy tonight, word by word: light only pays
+      // on watered words, and a dry word can still be watered after the lamp
+      const feeds = lightable.filter(p => p.water > 0 && V.plantTheme(p, g) === 'flame');
+      const faster = lightable.filter(p => p.water > 0 && V.plantTheme(p, g) !== 'flame');
+      const dryLit = lightable.filter(p => p.water <= 0);
+      const partes = [];
+      if (feeds.length) partes.push('«' + feeds.map(p => p.word).join('», «') + '» would feed on the light');
+      if (faster.length) partes.push('«' + faster.map(p => p.word).join('», «') + '» would grow faster');
+      if (dryLit.length) partes.push('«' + dryLit.map(p => p.word).join('», «') + '» ' + (dryLit.length > 1 ? 'are' : 'is') + ' dry — the light pays only if watered tonight too');
+      msg = 'light armed — click a glowing word; its lamp covers the whole row tonight. ' + partes.join('; ') + '.';
+    } else if (modo === 'luz' && plants.some(p => !p.lit)) {
+      msg = 'only night words are unlit, and they shun the light — the lamp would not help them.';
+    } else if (modo === 'podar' && plants.some(p => muyTarde(p.word))) {
+      msg = 'cut armed — this word will not bloom before the thaw; click it to free the bed for one that still can.';
+    } else if (modo === 'podar') {
+      msg = 'cut armed — click a word to take it out; the bed comes free and the poem never quotes it.';
+    } else if (modo === 'abrigar' && needsShelter.length) {
+      msg = 'shelter armed — click each glowing word; the frost would hurt it tonight.';
+    } else if (modo === 'injertar' && injertoSel.length === 2 && g.beds[injertoSel[0]] && g.beds[injertoSel[1]]) {
+      const ga = g.beds[injertoSel[0]].word, gb = g.beds[injertoSel[1]].word, gc = V.blend(ga, gb);
+      msg = '«' + ga + '» + «' + gb + '» = «' + gc + '» — both parents go, their beds free up, and «' + gc + '» joins the pouch vigorous. Each bloom of it adds 3 hoard value, instead of 1. It must be planted and tended first. press graft again to confirm; click a chosen word to let it go.';
+    } else if (modo === 'injertar' && injertoSel.length === 1 && g.beds[injertoSel[0]]) {
+      msg = '«' + g.beds[injertoSel[0]].word + '» selected — click a second glowing word; they merge into a word that never existed.';
+    } else if (modo === 'injertar' && plants.length) {
+      msg = grown.length >= 2
+        ? 'graft armed — click two glowing grown words; they merge into a word that never existed.'
+        : 'graft needs two grown words (bigger stems); keep tending these.';
+    } else if (!plants.length && g.pouch.length && muyTarde(semillaElegida || g.pouch[0])) {
+      msg = g.pouch.some(w => !muyTarde(w))
+        ? '«' + (semillaElegida || g.pouch[0]) + '» would not bloom before the thaw — pick another seed from the pouch.'
+        : g.day === V.DAYS ? 'none of these words could bloom tonight. end the night →'
+        : 'the thaw will come before any of these could bloom — only the wind could still bring a fast word. end the night →';
+    } else if (!plants.length && g.pouch.length) {
+      const sel = semillaElegida || g.pouch[0];
+      const nextMove = modo === 'plantar' ? 'click a glowing bed' : 'press plant, then click a glowing bed';
+      msg = g.vigorous[sel]
+        ? '«' + sel + '» was born — ' + nextMove + ' to plant it; a vigorous word starts strong.'
+        : 'your move: ' + nextMove + ' to plant «' + sel + '».';
+    } else if (!plants.length) {
+      msg = g.day === V.DAYS ? 'the pouch is empty. this is the last night. end the night →'
+        : 'the pouch is empty — end the night; the wind brings new words.';
+    } else if (g.forecast > 0 && needsShelter.length) {
+      const homebody = plants.find(p => !p.sheltered && V.frostDamage(g, p) === 0 && V.plantTheme(p, g) === 'night');
+      msg = homebody
+        ? 'frost tonight (force ' + g.forecast + '): «' + homebody.word + '» is at home in it — shelter the glowing words.'
+        : 'frost tonight (force ' + g.forecast + '): press shelter, then click each glowing word.';
+      if (unwatered.length) {
+        msg += ' Watering grows a word but wets it for the frost (+1 bite) — shelter it after, or leave it dry.';
+        // and the splash counts too: watering next to a threatened word wets it
+        const mojados = [];
+        for (let i = 0; i < V.BEDS; i++) {
+          const p = g.beds[i];
+          if (!p || p.water > 0) continue;
+          for (const n of [i - 1, i + 1]) {
+            if (n < 0 || n >= V.BEDS || Math.floor(n / 3) !== Math.floor(i / 3)) continue;
+            const q = g.beds[n];
+            if (q && q.water < 1 && !q.sheltered && V.frostDamage(g, q) > 0 && !mojados.includes(q.word)) mojados.push(q.word);
+          }
+        }
+        if (mojados.length) msg += ' Watering next to «' + mojados.join('», «') + '» wets it just the same.';
+      }
+    } else if (g.forecast > 0 && plants.some(p => !p.sheltered)) {
+      msg = 'frost tonight (force ' + g.forecast + '), but every word out there can take it — no shelter needed.';
+    } else if (modo === 'plantar' && g.pouch.length && g.beds.some(b => !b) && !g.beds.some((b, idx) => !b && !camaCongelada(idx))) {
+      msg = 'the open beds lie frozen from the frost — they thaw in a night or two. tend what grows, or end the night →';
+    } else if (modo === 'plantar' && semillaElegida && g.pouch.includes(semillaElegida) && g.beds.some((b, idx) => !b && !camaCongelada(idx)) && !muyTarde(semillaElegida) && !(g.forecast > 0 && needsShelter.length)) {
+      msg = 'click a glowing bed to plant «' + semillaElegida + '» — or tend what is already growing.';
+    } else if (unwatered.length) {
+      const canGrowInTime = unwatered.filter(p => bloomEstimate(p.word, p).lit <= V.DAYS - g.day + 1);
+      if (!canGrowInTime.length) msg = 'the dry words cannot bloom before the thaw, even with water and light. Water keeps them alive; it will not add a bloom. Tend them or end the night →';
+      else {
+        const p = canGrowInTime[0];
+        msg = 'press water, then click «' + p.word + '» — a word only grows on watered nights' +
+          (V.plantTheme(p, g) === 'night' ? '; this night word does not need a lamp.' : ' (light makes it faster).') +
+          (g.forecast > 0 ? ' Careful: wet words freeze harder tonight (+1 bite) — shelter it after, or leave it dry.' : '');
+      }
+    } else if (modo === 'plantar' && !g.pouch.length) {
+      msg = g.day === V.DAYS ? 'the pouch is empty. tend what grows or end the night →'
+        : 'the pouch is empty — the wind brings new words; tend what grows or end the night →';
+    } else if (modo === 'plantar' && semillaElegida && !g.beds.some(b => !b)) {
+      msg = 'every bed is taken — tend what grows, or graft two grown words to make room.';
+    } else if (modo === 'plantar' && semillaElegida && muyTarde(semillaElegida)) {
+      msg = '«' + semillaElegida + '» would not bloom before the thaw — pick another seed, or tend what is already growing.';
+    } else if (modo === 'plantar' && semillaElegida && g.vigorous[semillaElegida] && g.pouch.includes(semillaElegida) && g.actions > 0 && g.beds.some(b => !b) && !muyTarde(semillaElegida)) {
+      msg = '«' + semillaElegida + '» was born — click a glowing bed to plant it; a vigorous word starts strong.';
+    } else if (modo === 'plantar' && semillaElegida && g.pouch.includes(semillaElegida) && g.beds.some(b => !b) && !muyTarde(semillaElegida)) {
+      msg = 'click a glowing bed to plant «' + semillaElegida + '» — or tend what is already growing.';
+    } else if (grown.length >= 2 && g.actions >= 2) {
+      msg = 'all tended. two grown words can merge into a new one with graft (2) — or end the night →';
+    } else {
+      msg = 'everything is tended — end the night →';
+    }
+    // "nothing left to tend" is decided before tomorrow's warning is attached:
+    // the warning asks nothing of tonight, so the night button still glows
+    const nadaMasQueHacer = msg.endsWith('end the night →') || msg.startsWith('the pouch is empty');
+    // planning horizon: tomorrow's frost meets water that outlasts tonight
+    const fManana = g.sky && !g.over && g.day < V.DAYS ? g.sky[g.day] : 0;
+    if (fManana > 0) {
+      const mojada = plants.find(p => {
+        if (p.water < 2) return false; // one night of growth drinks one: only a topped-up word stays wet
+        const mod = V.plantTheme(p, g) === 'night' ? -1 : V.plantTheme(p, g) === 'flame' ? 1 : 0;
+        return Math.max(0, fManana - p.traits.hardiness) + mod + 1 > 0;
+      });
+      if (mojada) msg += ' Tomorrow brings frost (force ' + fManana + '): «' + mojada.word + '» would still be wet at dusk — wet words freeze harder.';
+    }
+    $('guia').textContent = msg;
+    // every piece of advice that ends in "end the night" means nothing is
+    // left to tend: light the button that moves the game forward
+    $('noche').classList.toggle('listo', nadaMasQueHacer);
+  }
+
+  const THEME_BLURB = {
+    flame: 'a fire word — frost bites it harder, but it feeds on light',
+    tide: 'a water word — holds water well',
+    night: 'a night word — at home in the frost, but it shuns the light',
+    leaf: 'a green word', loam: 'an earth word', wing: 'a winged word', stone: 'a stone word',
+  };
+
+  function pista(w, plant) {
+    inspectedPlant = plant || null;
+    const t = V.traits(w), cost = V.stageCost(t);
+    const sed = t.thirst === 0 ? 'none' : t.thirst === 1 ? 'normal' : 'high';
+    // a planted word has progress already; what matters is what remains
+    const estimate = bloomEstimate(w, plant), falta = estimate.remaining;
+    $('pista').innerHTML = '«<b>' + w + '</b>» · ' + (THEME_BLURB[plant ? V.plantTheme(plant, g) : V.themeOf(w, g)] || 'a word') +
+      ' · thirst ' + sed + ' · resists frost ' + t.hardiness +
+      ' · ' + (plant ? 'blooms in ~' + falta + ' more watered night' + (falta > 1 ? 's' : '') : 'blooms in ~' + falta + ' watered nights') +
+      (estimate.rate === 1 ? ' (light does not speed it up)' : ' (' + estimate.lit + ' with light every night)') +
+      // flame words grow +3 under light, night words never faster than 1:
+      // use each word's real best rate before calling anything too late
+      (estimate.lit > V.DAYS - g.day + 1
+        ? ' · <b>too late: it would not bloom before the thaw</b>' : '') +
+      ((plant ? plant.grafted : g.vigorous[w]) ? ' · <b>vigorous</b>' : '') +
+      (!plant && g.poem.includes(w) ? ' · <b>already safe in the hoard</b>' : '') +
+      ((plant ? plant.parents : g.parents[w]) ? ' · child of «' + (plant ? plant.parents : g.parents[w])[0] + '» and «' + (plant ? plant.parents : g.parents[w])[1] + '»' : '');
+  }
+
+  // the graft commits here, after the player has seen the child and the cost:
+  // both parents go, the beds free up, the newborn joins the pouch vigorous
+  function confirmarInjerto() {
+    if (modo !== 'injertar' || injertoSel.length !== 2 || g.actions < 2) return;
+    const A = g.beds[injertoSel[0]], B = g.beds[injertoSel[1]];
+    if (!A || !B) { injertoSel = []; render(); return; }
+    const pa = A.word, pb = B.word;
+    const antesInjerto = fotoEstado();
+    const born = V.graft(g, injertoSel[0], injertoSel[1]);
+    if (!born) { injertoSel = []; render(); return; }
+    graftEchoes[injertoSel[0]] = { a: pa, b: pb, w: born };
+    graftEchoes[injertoSel[1]] = { a: pa, b: pb, w: born };
+    if (corrida) { corrida.actions.push(['g', injertoSel[0], injertoSel[1]]); guardarCorrida(); }
+    injertoSel = [];
+    // hand the newborn to the player: already selected, plant mode armed
+    semillaElegida = born; modo = 'plantar'; pista(born);
+    render();
+    undoSnap = antesInjerto; actualizarDeshacer();
+  }
+
+  // one step back: the last action of this night can be undone, never past dawn
+  let undoSnap = null;
+  function fotoEstado() { const copia = JSON.parse(JSON.stringify(g)); copia.rng = g.rng; return copia; }
+  function actualizarDeshacer() { const b = $('deshacer'); if (b) b.classList.toggle('escondido', !undoSnap || g.over); }
+  function deshacerAccion() {
+    if (!undoSnap) return;
+    if (corrida && corrida.actions.length && corrida.actions[corrida.actions.length - 1][0] !== 'n') {
+      corrida.actions.pop();
+      guardarCorrida();
+    }
+    g = undoSnap; undoSnap = null;
+    modo = 'plantar'; injertoSel = []; semillaElegida = g.pouch[0] || null;
+    render();
+    $('guia').textContent = 'undo — the last action is back, and nothing was spent.';
+    actualizarDeshacer();
+  }
+
+  let gotaReciente = null;
+  let lamparaReciente = null;
+  function clicCama(i) {
+    if (g.over) return;
+    const antes = fotoEstado();
+    const p = g.beds[i];
+    let notice = null;
+    let gastada = false; // did this click spend an action?
+    if (modo === 'plantar') {
+      if (p) { pista(p.word, p); render(); return; } // inspecting a planted word: what does it need, how close is it
+      if (!semillaElegida) { semillaElegida = g.pouch[0]; if (!semillaElegida) return; }
+      if (g.pouch.includes(semillaElegida) && g.actions > 0) {
+        if (camaCongelada(i)) notice = 'this bed lies frozen from the frost — it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') + '; nothing takes root in it yet. no action spent.';
+        else {
+          const sembrada = semillaElegida;
+          V.plantAt(g, i, sembrada); semillaElegida = g.pouch[0] || null; gastada = true;
+          if (corrida) corrida.actions.push(['p', i, sembrada]);
+          delete bloomEchoes[i]; delete witherEchoes[i]; delete graftEchoes[i]; // a fresh planting retires the echo
+          if (semillaElegida) pista(semillaElegida); // keep the card on the selected seed
+          // the pouch is generous and the night is not: say it before the loss, not after
+          const secas = g.beds.filter(q => q && q.water <= 0).length;
+          if (secas > g.actions) notice = secas + ' words without water and ' + g.actions + ' action' + (g.actions === 1 ? '' : 's') + ' left tonight — the dry ones will lose health. end the night when you are done.';
+        }
+      }
+    } else if (modo === 'regar') {
+      if (p && g.actions > 0) {
+        const cap = V.plantTheme(p, g) === 'tide' ? 3 : 2;
+        const thirstyNeighbor = [i - 1, i + 1].some(n => n >= 0 && n < V.BEDS && Math.floor(n / 3) === Math.floor(i / 3) && g.beds[n] && g.beds[n].water < 1);
+        if (p.water < cap || thirstyNeighbor) {
+          const row = Math.floor(i / 3);
+          const salpicados = [i - 1, i + 1].filter(n => n >= 0 && n < V.BEDS && Math.floor(n / 3) === row && g.beds[n] && g.beds[n].water < 1);
+          V.water(g, i); gotaReciente = i; gastada = true;
+          if (corrida) corrida.actions.push(['w', i]);
+          // name the splash, so its cost and its gift are both learned
+          if (salpicados.length) {
+            const nombres = salpicados.map(n => g.beds[n].word);
+            const amen = salpicados.filter(n => { const q = g.beds[n]; return !q.sheltered && g.forecast > 0 && V.frostDamage(g, q) > 0; });
+            notice = 'the row drinks too: «' + nombres.join('», «') + '» ' + (nombres.length === 1 ? 'takes a sip' : 'take a sip') + (amen.length ? ' — wet now, the frost bites harder tonight.' : '.');
+          }
+        }
+        else notice = 'this word and its neighbors already have water — no action spent.';
+      }
+    } else if (modo === 'luz') {
+      if (p && g.actions > 0) {
+        const row = Math.floor(i / 3) * 3;
+        const rowBeds = g.beds.slice(row, row + 3);
+        const helps = rowBeds.some(q => q && !q.lit && V.plantTheme(q, g) !== 'night');
+        if (helps) {
+          V.light(g, i); lamparaReciente = i; gastada = true;
+          if (corrida) corrida.actions.push(['l', i]);
+          // say what the lamp actually bought, so a wasted lamp teaches
+          const gains = rowBeds.filter(q => q && q.lit && q.water > 0 && V.plantTheme(q, g) !== 'night');
+          const fed = gains.filter(q => V.plantTheme(q, g) === 'flame');
+          const sped = gains.filter(q => V.plantTheme(q, g) !== 'flame');
+          const partes = [];
+          if (fed.length) partes.push('«' + fed.map(q => q.word).join('», «') + '» feeds on it');
+          if (sped.length) partes.push('«' + sped.map(q => q.word).join('», «') + '» grows faster tonight');
+          notice = partes.length
+            ? 'the lamp covers the row tonight — ' + partes.join('; ') + '.'
+            : 'the lamp covers the row tonight — its words are dry for now; water them and the light pays off.';
+        }
+        else notice = 'no word in this row needs more light tonight — no action spent.';
+      }
+    } else if (modo === 'abrigar') {
+      if (p && g.actions > 0) {
+        if (!p.sheltered && V.frostDamage(g, p) > 0) { V.shelter(g, i); gastada = true; if (corrida) corrida.actions.push(['a', i]); }
+        else notice = 'this word is already safe from tonight\'s frost — no action spent.';
+      }
+    } else if (modo === 'podar') {
+      if (p && g.actions > 0) { V.prune(g, i); gastada = true; if (corrida) corrida.actions.push(['c', i]); }
+    } else if (modo === 'injertar') {
+      if (!p || p.stage < 2) { injertoSel = []; }
+      else if (injertoSel.includes(i)) { injertoSel = injertoSel.filter(x => x !== i); }
+      else {
+        // a third stem replaces the second pick; the graft itself only happens
+        // when the player confirms it on the graft button after seeing the trade
+        if (injertoSel.length >= 2) injertoSel = [injertoSel[0]];
+        injertoSel.push(i);
+      }
+    }
+    render();
+    if (gotaReciente !== null) { soltarGota(gotaReciente); gotaReciente = null; }
+    if (lamparaReciente !== null) { soltarLampara(lamparaReciente); lamparaReciente = null; }
+    // a click that spent nothing still teaches: the tapped word opens its card,
+    // so "click a planted word to inspect it" is true in every armed mode
+    if (p && !gastada && modo !== 'injertar') pista(p.word, p);
+    if (gastada) { undoSnap = antes; guardarCorrida(); }
+    actualizarDeshacer();
+    if (notice) $('guia').textContent = notice;
+    else seguirGuia();
+  }
+
+  // the guide points at the next tool: it lights the button, and only arms it
+  // when a night starts. After an action the player keeps the mode they chose,
+  // so a tap never spends the action on something else.
+  function seguirGuia(armar) {
+    if (g.over || g.actions <= 0) return;
+    const m = /press (plant|water|shelter),/.exec($('guia').textContent);
+    const to = m && ({ plant: 'plantar', water: 'regar', shelter: 'abrigar' })[m[1]];
+    if (!to) return;
+    if (armar && to !== modo) { modo = to; injertoSel = []; render(); }
+    const btn = document.querySelector('#acciones button[data-modo="' + to + '"]');
+    if (btn) { btn.classList.add('modo-auto'); btn.addEventListener('animationend', () => btn.classList.remove('modo-auto'), { once: true }); }
+  }
+
+  // water you can see: a drop falls on the bed you just watered
+  function soltarGota(i) {
+    const bed = camasEl.children[i];
+    if (!bed) return;
+    const gota = document.createElement('div');
+    gota.className = 'gota-cayendo';
+    gota.setAttribute('aria-hidden', 'true');
+    bed.append(gota);
+    gota.addEventListener('animationend', () => gota.remove());
+  }
+
+  // light you can see: a warm flash blooms down every bed in the lit row
+  function soltarLampara(i) {
+    const row = Math.floor(i / 3) * 3;
+    for (let n = row; n < row + 3 && n < V.BEDS; n++) {
+      const bed = camasEl.children[n];
+      if (!bed) continue;
+      const flash = document.createElement('div');
+      flash.className = 'flash-lampara';
+      flash.style.animationDelay = ((n - row) * 90) + 'ms';
+      flash.setAttribute('aria-hidden', 'true');
+      bed.append(flash);
+      flash.addEventListener('animationend', () => flash.remove());
+    }
+  }
+
+  document.querySelectorAll('#acciones button[data-modo]').forEach(b => {
+    b.onclick = () => {
+      // pressing graft with two stems chosen confirms the trade shown in the guide
+      if (b.dataset.modo === 'injertar' && modo === 'injertar' && injertoSel.length === 2) { confirmarInjerto(); return; }
+      modo = b.dataset.modo; injertoSel = []; render();
+    };
+  });
+  $('deshacer').onclick = deshacerAccion;
+  $('noche').onclick = () => {
+    undoSnap = null;
+    if (g.over) return;
+    // remember which beds bloomed this night (not died) so render can keep
+    // their flowers visible until the next night or a replant
+    const antes = g.beds.map(p => p && p.word);
+    const saludAntes = g.beds.map(p => p && p.health);
+    const logMark = g.log.length;
+    V.endDay(g);
+    if (corrida) corrida.actions.push(['n']);
+    bloomEchoes = {};
+    witherEchoes = {};
+    graftEchoes = {};
+    antes.forEach((w, i) => {
+      if (w && !g.beds[i] && g.log.slice(logMark).some(l => l.includes('«' + w + '»') && l.includes('bloomed'))) bloomEchoes[i] = w;
+      if (w && !g.beds[i] && g.log.slice(logMark).some(l => l.includes('«' + w + '»') && l.includes('went dark'))) witherEchoes[i] = w;
+    });
+    // the run is written once the dawn echoes are known, so a reload brings
+    // back the same board, not one that forgot last night
+    if (corrida) { if (g.over) borrarCorrida(); else guardarCorrida(); }
+    modo = 'plantar'; injertoSel = []; render();
+    seguirGuia(true);
+    explicarOscuro();
+    marcarPasoNoche();
+    // a bloom is the night's payoff: a golden ring bursts where the flower
+    // opened, timed to land as the garden comes back from the dark
+    Object.keys(bloomEchoes).forEach(i => soltarFlor(+i));
+    // a loss is the night's cost: the cold closes in where a word went dark
+    Object.keys(witherEchoes).forEach(i => soltarEscarcha(+i));
+    // a wound you can count: what the night took from each surviving word
+    // drifts over its bed — ice-blue when the frost bit, dry amber when
+    // thirst did (the log names the cause; the bed keeps the number)
+    const lineasNoche = g.log.slice(logMark);
+    antes.forEach((w, i) => {
+      const p = g.beds[i];
+      if (!w || !p || p.word !== w) return;
+      const delta = saludAntes[i] - p.health;
+      if (delta <= 0) return;
+      const mio = lineasNoche.filter(l => l.includes('«' + w + '»'));
+      const helada = mio.some(l => l.includes('frost hit'));
+      soltarMerma(i, delta, helada);
+    });
+  };
+
+  // first time a word goes dark, say what it means (once per browser)
+  let oscuroExplicado = false;
+  function explicarOscuro() {
+    if (!Object.keys(witherEchoes).length) return;
+    try { if (localStorage.getItem('wh-oscuro')) oscuroExplicado = true; } catch (_) {}
+    if (oscuroExplicado) return;
+    oscuroExplicado = true;
+    try { localStorage.setItem('wh-oscuro', '1'); } catch (_) {}
+    $('guia').textContent = 'went dark means the word died, from frost or thirst. its bed is empty now. ' + $('guia').textContent;
+  }
+
+  // the toll you can see: "−2" lifts off the bed the night just wounded
+  function soltarMerma(i, delta, helada) {
+    if (g.over) return; // the thaw screen is its own reveal
+    const bed = camasEl.children[i];
+    if (!bed) return;
+    const m = document.createElement('div');
+    m.className = 'merma ' + (helada ? 'merma-helada' : 'merma-seca');
+    m.textContent = '−' + delta;
+    m.setAttribute('aria-hidden', 'true');
+    bed.append(m);
+    m.addEventListener('animationend', () => m.remove());
+  }
+
+  // wither you can see: the cold tightens on the bed that lost its word
+  function soltarEscarcha(i) {
+    if (g.over) return; // the thaw screen is its own reveal
+    const bed = camasEl.children[i];
+    if (!bed) return;
+    const flash = document.createElement('div');
+    flash.className = 'flash-escarcha';
+    flash.setAttribute('aria-hidden', 'true');
+    bed.append(flash);
+    flash.addEventListener('animationend', () => flash.remove());
+  }
+
+  // bloom you can see: one bright ring where the word opened its flower
+  function soltarFlor(i) {
+    if (g.over) return; // the thaw screen is its own reveal
+    const bed = camasEl.children[i];
+    if (!bed) return;
+    const flash = document.createElement('div');
+    flash.className = 'flash-flor';
+    flash.setAttribute('aria-hidden', 'true');
+    bed.append(flash);
+    flash.addEventListener('animationend', () => flash.remove());
+  }
+
+  // the night passes in a blink: the garden dips dark and comes back in the
+  // new night's light — colder when frost is on the forecast
+  function marcarPasoNoche() {
+    if (g.over) return; // the thaw screen is its own reveal
+    camasEl.classList.remove('paso-noche', 'paso-noche-fria');
+    void camasEl.offsetWidth; // restart the animation on back-to-back nights
+    camasEl.classList.add('paso-noche');
+    if (g.forecast > 0) camasEl.classList.add('paso-noche-fria');
+  }
+  // the promise before the rules: one word, grown — stem, lamp, bloom
+  (function () {
+    const w = 'ember', fam = V.familyOf(w), box = $('muestra-inicio');
+    [[1, { water: 1 }], [2, { water: 2, lit: true }], [3, {}]].forEach(([stage, extra]) => {
+      const fig = document.createElement('div'); fig.className = 'muestra fam-' + fam;
+      fig.append(plantPicture(Object.assign({ word: w, stage, water: 0, lit: false, sheltered: false, health: 4 }, extra), false, false, V.themeOf(w, g)));
+      const label = document.createElement('div'); label.className = 'muestra-word'; label.textContent = '«' + w + '»';
+      fig.append(label); box.append(fig);
+    });
+  })();
+  $('comenzar').onclick = () => empezar($('entrada-siembra').value);
+  const botonContinuar = $('continuar');
+  if (botonContinuar) {
+    botonContinuar.onclick = () => {
+      const c = leerCorrida();
+      if (!c) { pintarContinuar(); return; }
+      const g2 = reconstruir(c);
+      if (!g2 || g2.over) { borrarCorrida(); return; }
+      g = g2;
+      corrida = c;
+      modo = 'plantar'; semillaElegida = g.pouch[0] || null; injertoSel = []; inspectedPlant = null;
+      bloomEchoes = (c.echoes && c.echoes.b) || {};
+      witherEchoes = (c.echoes && c.echoes.w) || {};
+      graftEchoes = (c.echoes && c.echoes.g) || {};
+      logPrevio = 0;
+      $('pantalla-inicio').classList.add('escondido');
+      $('pantalla-final').classList.add('escondido');
+      $('app').inert = false;
+      $('app').classList.remove('escondido');
+      window.scrollTo(0, 0);
+      render(true);
+      $('guia').textContent = 'back where you left it: night ' + g.day + ' of ' + V.DAYS + '.';
+    };
+  }
+  $('pantalla-inicio').addEventListener('click', e => {
+    if (e.target.closest('input, button, summary, details, a')) return;
+    empezar($('entrada-siembra').value);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    if ($('pantalla-inicio').classList.contains('escondido')) return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A') return;
+    e.preventDefault();
+    empezar($('entrada-siembra').value);
+  });
+  try { const qs = new URLSearchParams(location.search).get('seed'); if (qs) $('entrada-siembra').value = qs; } catch (_) {}
+  $('entrada-siembra').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); empezar($('entrada-siembra').value); } });
+  $('entrada-siembra').addEventListener('input', pintarHistorialSemilla);
+  // the poem is the payoff of the run; let the player take it with them
+  $('copiar-poema').onclick = async () => {
+    const e = g.ending, b = $('copiar-poema');
+    const lines = [e.title];
+    if (e.subtitle) lines.push(e.subtitle);
+    lines.push('', ...e.lines, '',
+      'you survived ' + e.days + ' nights · ' + keptLabel(e) + ' · ' +
+      e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted as three)' : ' grafted words, counted as three)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : ''),
+      'seed: ' + e.code + ' — WORDHOARD');
+    const text = lines.join('\n');
+    // clipboard API first (needs permission inside an iframe), then the old-school
+    // textarea trick; a failure says so instead of pretending it worked
+    let done = false;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); done = true; } } catch (err) {}
+    if (!done) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.append(ta); ta.select();
+      try { done = document.execCommand('copy'); } catch (err) {}
+      ta.remove();
+      b.focus({ preventScroll: true });
+    }
+    b.textContent = done ? 'copied — it\'s yours' : 'copy failed — select the poem by hand';
+    setTimeout(() => { b.textContent = 'copy the poem'; }, 2200);
+  };
+  // the thaw card: the finished run drawn as one image the player can keep or
+  // post. It reads only from g.ending and g.poem, so the card cannot claim
+  // anything the run did not do.
+  function dibujarTarjeta() {
+    const e = g.ending;
+    const W = 1080, H = 1350, M = 80;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    const MONO = '"IBM Plex Mono", "JetBrains Mono", Menlo, Consolas, monospace';
+    const FAM = { light: '#e8e2a0', water: '#8ac6d1', earth: '#c8a06a', stone: '#a0a8a0' };
+    const inner = W - M * 2;
+    function wrap(text, font, maxW) {
+      x.font = font;
+      const out = []; let line = '';
+      for (const word of String(text).split(' ')) {
+        const t = line ? line + ' ' + word : word;
+        if (x.measureText(t).width > maxW && line) { out.push(line); line = word; } else { line = t; }
+      }
+      if (line) out.push(line);
+      return out;
+    }
+    function flower(cx, cy, r, color, withered) {
+      x.save();
+      x.strokeStyle = withered ? '#3a4a3a' : '#4f7a52';
+      x.lineWidth = 3;
+      x.beginPath(); x.moveTo(cx, cy + r * 1.7); x.lineTo(cx, cy + r * 0.2); x.stroke();
+      if (withered) {
+        x.fillStyle = '#2f3d2f';
+        x.beginPath(); x.ellipse(cx, cy, r * 0.42, r * 0.62, 0, 0, Math.PI * 2); x.fill();
+      } else {
+        x.fillStyle = color;
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+          x.beginPath();
+          x.ellipse(cx + Math.cos(a) * r * 0.62, cy + Math.sin(a) * r * 0.62, r * 0.44, r * 0.30, a, 0, Math.PI * 2);
+          x.fill();
+        }
+        x.fillStyle = '#0a0f0a';
+        x.beginPath(); x.arc(cx, cy, r * 0.24, 0, Math.PI * 2); x.fill();
+      }
+      x.restore();
+    }
+    // ground and frame
+    x.fillStyle = '#0a0f0a'; x.fillRect(0, 0, W, H);
+    const glow = x.createRadialGradient(W / 2, H * 0.44, 40, W / 2, H * 0.44, H * 0.74);
+    glow.addColorStop(0, 'rgba(90,150,95,0.20)'); glow.addColorStop(1, 'rgba(10,15,10,0)');
+    x.fillStyle = glow; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#2a3f2a'; x.lineWidth = 2; x.strokeRect(34, 34, W - 68, H - 68);
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.font = '24px ' + MONO; x.fillStyle = '#4f7a52';
+    if ('letterSpacing' in x) x.letterSpacing = '10px';
+    x.fillText('WORDHOARD', W / 2, 122);
+    if ('letterSpacing' in x) x.letterSpacing = '0px';
+
+    const kept = [...new Set(g.poem)];
+    const lost = [...new Set(g.lost)].filter(w => !g.poem.includes(w));
+    const all = kept.map(w => ({ w, dead: false })).concat(lost.map(w => ({ w, dead: true })));
+    const rows = Math.max(1, Math.ceil(all.length / 8));
+    const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const statsText = plural(e.days, 'night', 'nights') + ' \u00b7 ' + keptLabel(e) + ' \u00b7 ' +
+      plural(e.lost, 'lost', 'lost') + ' \u00b7 ' + plural(e.grafts, 'graft', 'grafts') + ' \u00b7 diversity ' + e.diversity + '/4 \u00b7 hoard value ' + e.value + (e.value < 8 ? ' \u00b7 the hoard sings at 8' : '');
+
+    let tFont = 66;
+    let tLines = wrap(e.title, tFont + 'px ' + MONO, inner);
+    while (tLines.length > 2 && tFont > 40) { tFont -= 4; tLines = wrap(e.title, tFont + 'px ' + MONO, inner); }
+    const subLines = e.subtitle ? wrap(e.subtitle, '28px ' + MONO, inner) : [];
+    const hero = e.hero || null;
+    const statsLines = wrap(statsText, '28px ' + MONO, inner);
+    const GAP = 30, TOP = 186, BOTTOM = 150, ROW = 176;
+    const avail = H - BOTTOM - TOP;
+    let pFont = 40, pLines = [], total = 0;
+    for (;;) {
+      pLines = [];
+      for (const l of e.lines) pLines.push(...wrap(l, pFont + 'px ' + MONO, inner));
+      total = tLines.length * tFont * 1.06 + (subLines.length ? subLines.length * 38 + 12 : 0) + pLines.length * pFont * 1.45 +
+        (rows * ROW + 18) + statsLines.length * 38 + 44 + GAP * 2;
+      if (total <= avail || pFont <= 22) break;
+      pFont -= 2;
+    }
+    let y = TOP + Math.max(0, (avail - total) / 2);
+    x.font = tFont + 'px ' + MONO; x.fillStyle = '#e8c872';
+    for (const l of tLines) { y += tFont * 1.02; x.fillText(l, W / 2, y); }
+    y += GAP;
+    if (subLines.length) {
+      x.font = '28px ' + MONO; x.fillStyle = '#4f7a52';
+      for (const l of subLines) { y += 38; x.fillText(l, W / 2, y); }
+      y += 12;
+    }
+    x.font = pFont + 'px ' + MONO;
+    for (const l of pLines) {
+      y += pFont * 1.45;
+      x.fillStyle = l === hero ? '#8ac6d1' : '#a8e6a3';
+      x.fillText(l, W / 2, y);
+    }
+    y += 18;
+    all.forEach((item, i) => {
+      const row = Math.floor(i / 8), col = i % 8;
+      const inRow = Math.min(8, all.length - row * 8);
+      const step = inner / inRow;
+      const cx = M + step * col + step / 2;
+      const cy = y + row * ROW + 52;
+      flower(cx, cy, 34, FAM[V.familyOf(item.w)] || '#a8e6a3', item.dead);
+      x.font = '22px ' + MONO; x.fillStyle = item.dead ? '#3f5540' : '#d7ffd2';
+      x.fillText('\u00ab' + item.w + '\u00bb', cx, cy + 74);
+    });
+    y += rows * ROW;
+    y += GAP;
+    x.font = '28px ' + MONO; x.fillStyle = '#9cc8a0';
+    for (const l of statsLines) { y += 38; x.fillText(l, W / 2, y); }
+    y += 40;
+    x.font = '26px ' + MONO; x.fillStyle = '#4f7a52';
+    x.fillText('seed: ' + e.code, W / 2, y);
+    x.font = '22px ' + MONO;
+    x.fillText('maficonstruct.itch.io/wordhoard', W / 2, H - 74);
+
+    return c.toDataURL('image/png');
+  }
+  $('tarjeta-cosecha').onclick = () => {
+    const b = $('tarjeta-cosecha');
+    const volver = () => setTimeout(() => { b.textContent = 'share card'; }, 2400);
+    try {
+      const url = dibujarTarjeta();
+      $('tarjeta-img').src = url;
+      const a = $('tarjeta-bajar');
+      a.href = url;
+      a.download = 'wordhoard-thaw-' + g.ending.code + '.png';
+      $('tarjeta-caja').classList.remove('escondido');
+      b.textContent = 'card ready — save it below';
+    } catch (err) {
+      b.textContent = 'card failed — copy the poem instead';
+    }
+    volver();
+  };
+  $('otra-siembra').onclick = () => { $('pantalla-final').classList.add('escondido'); $('pantalla-inicio').classList.remove('escondido'); $('entrada-siembra').value = ''; $('entrada-siembra').focus(); pintarEstante(); pintarHistorialSemilla(); };
+  $('repetir-siembra').onclick = () => empezar(g.code);
+
+  // the thaw, read aloud: the same verses, one breath apart, and a way to stop
+let lectura = null;
+function pararLectura() {
+  if (!lectura) return;
+  clearTimeout(lectura.timer);
+  try { window.speechSynthesis.cancel(); } catch (_) {}
+  lectura = null;
+  const b = document.getElementById('leer-poema');
+  if (b) { b.textContent = 'read the poem'; b.setAttribute('aria-pressed', 'false'); }
+}
+function leerPoema() {
+  const caja = document.getElementById('final-poema');
+  const boton = document.getElementById('leer-poema');
+  if (!caja || !boton) return;
+  if (lectura) { pararLectura(); return; }          // a second press stops it
+  const versos = [...caja.children].map(v => v.textContent.trim()).filter(Boolean);
+  if (!versos.length) return;
+  lectura = { i: 0, timer: null };
+  boton.textContent = 'stop reading';
+  boton.setAttribute('aria-pressed', 'true');
+  try { localStorage.setItem('wh-leer', '1'); } catch (_) {}
+  const siguiente = () => {
+    if (!lectura) return;
+    if (lectura.i >= versos.length) { pararLectura(); return; }
+    let u;
+    try { u = new SpeechSynthesisUtterance(versos[lectura.i]); } catch (_) { pararLectura(); return; }
+    u.rate = 0.92;
+    u.lang = document.documentElement.lang || 'en';
+    u.onend = () => { if (!lectura) return; lectura.i++; lectura.timer = setTimeout(siguiente, 520); };
+    u.onerror = () => { if (!lectura) return; lectura.i++; lectura.timer = setTimeout(siguiente, 200); };
+    try { window.speechSynthesis.speak(u); } catch (_) { pararLectura(); }
+  };
+  siguiente();
+}
+function prepararLectura() {
+  const boton = document.getElementById('leer-poema');
+  if (!boton) return;
+  const hayVoz = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+  boton.classList.toggle('escondido', !hayVoz);
+  boton.onclick = leerPoema;
+  ['otra-siembra', 'repetir-siembra'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.onclick = ((prev) => (ev) => { pararLectura(); if (prev) prev(ev); })(b.onclick);
+  });
+  if (!hayVoz) return;
+  let recuerda = false;
+  try { recuerda = localStorage.getItem('wh-leer') === '1'; } catch (_) {}
+  if (recuerda && !lectura) leerPoema();
+}
+// the shelf: every thaw is kept in this browser, with its seed, its local date,
+// its ending and the poem it printed, so a night can be read again
+const ESTANTE_KEY = 'wordhoard.thaws';
+let estanteAviso = '';
+// the run in progress: the seed and the actions in order. The engine is
+// deterministic, so replaying them rebuilds the same garden.
+const RUN_KEY = 'wordhoard.run';
+let corrida = null;
+const ESTANTE_MAX = 50;
+// the thaw is an ending again: the shelf folds into one line and the extra
+// controls wait behind more
+function plegarEstante(abrir) {
+  const caja = document.getElementById('estante-final');
+  if (!caja) return;
+  const linea = caja.querySelector('.estante-linea');
+  const cuerpo = caja.querySelector('.estante-cuerpo');
+  if (!linea || !cuerpo) return;
+  const open = abrir === undefined ? cuerpo.hidden : abrir;
+  cuerpo.hidden = !open;
+  linea.setAttribute('aria-expanded', String(open));
+  const marca = linea.querySelector('.estante-abrir');
+  if (marca) marca.textContent = open ? 'close' : 'open';
+}
+
+function guardarCorrida() {
+  try {
+    if (!corrida || !corrida.actions || !corrida.actions.length) { localStorage.removeItem(RUN_KEY); pintarContinuar(); return; }
+    // the dawn echoes are part of the board the player saw: keep them too, so
+    // coming back shows the same beds, not a board that forgot last night
+    corrida.echoes = { b: bloomEchoes, w: witherEchoes, g: graftEchoes };
+    localStorage.setItem(RUN_KEY, JSON.stringify(corrida));
+  } catch (_) {}
+  pintarContinuar();
+}
+function leerCorrida() {
+  try {
+    const raw = localStorage.getItem(RUN_KEY);
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    if (!c || typeof c.code !== 'string' || !Array.isArray(c.actions)) return null;
+    if (!c.actions.length) return null;
+    return c;
+  } catch (_) { return null; }
+}
+function borrarCorrida() {
+  corrida = null;
+  try { localStorage.removeItem(RUN_KEY); } catch (_) {}
+  pintarContinuar();
+}
+// the nights walked so far: one per endDay in the action list
+function nocheDeCorrida(c) {
+  const noches = (c.actions || []).filter(a => a[0] === 'n').length;
+  return Math.min(noches + 1, V.DAYS);
+}
+function pintarContinuar() {
+  const b = document.getElementById('continuar');
+  if (!b) return;
+  const c = leerCorrida();
+  if (!c) { b.hidden = true; b.textContent = ''; return; }
+  b.hidden = false;
+  b.textContent = 'continue · night ' + nocheDeCorrida(c) + ' of ' + V.DAYS;
+}
+// replay the saved actions on a fresh game: the garden comes back exactly
+function reconstruir(c) {
+  const g2 = V.newGame(c.code);
+  for (const a of c.actions) {
+    if (!Array.isArray(a)) return null;
+    const kind = a[0];
+    if (kind === 'p') { if (!g2.beds[a[1]]) V.plantAt(g2, a[1], a[2]); }
+    else if (kind === 'w') { if (g2.beds[a[1]]) V.water(g2, a[1]); }
+    else if (kind === 'l') { if (g2.beds[a[1]]) V.light(g2, a[1]); }
+    else if (kind === 'a') { if (g2.beds[a[1]]) V.shelter(g2, a[1]); }
+    else if (kind === 'c') { if (g2.beds[a[1]]) V.prune(g2, a[1]); }
+    else if (kind === 'g') { if (g2.beds[a[1]] && g2.beds[a[2]]) V.graft(g2, a[1], a[2]); }
+    else if (kind === 'n') { if (!g2.over) V.endDay(g2); }
+    else return null;
+  }
+  return g2;
+}
+
+function estanteDisponible() {
+  try { localStorage.setItem('wordhoard.probe', '1'); localStorage.removeItem('wordhoard.probe'); return true; }
+  catch (_) { return false; }
+}
+function leerEstante() {
+  try { const raw = localStorage.getItem(ESTANTE_KEY); const list = raw ? JSON.parse(raw) : []; return Array.isArray(list) ? list : []; }
+  catch (_) { return []; }
+}
+function guardarDeshielo(e) {
+  try {
+    const list = leerEstante();
+    const ahora = new Date();
+    list.unshift({
+      code: e.code,
+      at: ahora.toISOString(),
+      local: ahora.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      title: e.title,
+      themes: Object.fromEntries(e.lines.map(l => [l, rotuloDeVerso(l, g)]).filter(([, t]) => t)),
+      metric: 2,
+      value: e.value,
+      bloomed: e.bloomed,
+      grafts: e.grafts,
+      hero: e.hero || null,
+      lines: e.lines.slice(),
+    });
+    localStorage.setItem(ESTANTE_KEY, JSON.stringify(list.slice(0, ESTANTE_MAX)));
+  } catch (_) {}
+}
+// a shelf that can travel: the entries as one block of text, and the same block
+// read back. Reading never runs anything and never inserts markup: every field is
+// checked against a plain shape and every line is printed as text.
+const ESTANTE_PREFIX = 'WORDHOARD-SHELF-1';
+function escapar(t) {
+  return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function textoEstante() {
+  return ESTANTE_PREFIX + '\n' + JSON.stringify(leerEstante());
+}
+function entradaValida(e) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+  const str = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max ? v : null;
+  const num = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 100000 ? v : null;
+  const code = str(e.code, 64), title = str(e.title, 80);
+  if (!code || !title) return null;
+  if (!Array.isArray(e.lines) || !e.lines.length || e.lines.length > 40) return null;
+  const lines = e.lines.filter(l => typeof l === 'string' && l.length <= 160);
+  if (lines.length !== e.lines.length) return null;
+  const out = {
+    code, title, lines: lines.slice(),
+    at: typeof e.at === 'string' && e.at.length <= 40 ? e.at : '',
+    local: typeof e.local === 'string' && e.local.length <= 40 ? e.local : '',
+    value: num(e.value) || 0,
+    bloomed: num(e.bloomed) || 0,
+    grafts: num(e.grafts) || 0,
+  };
+  if (e.metric === 2) out.metric = 2;
+  // the hero verse travels with the entry, so a shelf read back from text keeps
+  // its FROST label without the line having to say "frost"
+  if (typeof e.hero === 'string' && lines.includes(e.hero)) out.hero = e.hero;
+  if (e.themes && typeof e.themes === 'object' && !Array.isArray(e.themes)) {
+    const themes = {};
+    lines.forEach(l => { const t = e.themes[l]; if (typeof t === 'string' && t.length <= 20) themes[l] = t; });
+    if (Object.keys(themes).length) out.themes = themes;
+  }
+  return out;
+}
+function restaurarEstante(raw) {
+  const text = String(raw || '').trim();
+  const body = text.startsWith(ESTANTE_PREFIX) ? text.slice(ESTANTE_PREFIX.length).trim() : text;
+  let parsed;
+  try { parsed = JSON.parse(body); } catch (_) { return { ok: false, why: 'that is not a shelf text.' }; }
+  if (!Array.isArray(parsed)) return { ok: false, why: 'that is not a shelf text.' };
+  const list = leerEstante();
+  const key = e => e.code + '|' + (e.at || '') + '|' + e.title + '|' + (e.lines || []).join('/');
+  const have = new Set(list.map(key));
+  let added = 0, already = 0, rejected = 0;
+  parsed.forEach(raw2 => {
+    const e = entradaValida(raw2);
+    if (!e) { rejected++; return; }
+    if (have.has(key(e))) { already++; return; }
+    have.add(key(e));
+    list.push(e);
+    added++;
+  });
+  list.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  try { localStorage.setItem(ESTANTE_KEY, JSON.stringify(list.slice(0, ESTANTE_MAX))); } catch (_) {}
+  pintarEstante();
+  pintarHistorialSemilla();
+  pintarSaludoEstante();
+  pintarContinuar();
+  return { ok: true, added, already, rejected };
+}
+
+function vaciarEstante() {
+  // no confirm(): a browser dialog is blocked inside the itch frame, so the
+  // button asks by arming itself instead, and the second click does the work
+  try { localStorage.removeItem(ESTANTE_KEY); } catch (_) {}
+  pintarEstante();
+  return true;
+}
+// a player who comes back is greeted with what this browser already kept: the
+// count of thaws and the best hoard among them. Nothing new is stored for it.
+function pintarSaludoEstante() {
+  const linea = document.getElementById('saludo-estante');
+  if (!linea) return;
+  const list = leerEstante().filter(e => e.metric === 2);
+  if (!list.length) { linea.hidden = true; linea.textContent = ''; return; }
+  const best = Math.max.apply(null, list.map(e => e.value || 0));
+  linea.hidden = false;
+  linea.textContent = list.length + (list.length === 1 ? ' thaw kept' : ' thaws kept') + ' · best ' + best;
+}
+
+function historialDe(code) {
+  const key = String(code || '').trim();
+  if (!key) return null;
+  const list = leerEstante().filter(e => e.code === key && e.metric === 2);
+  if (!list.length) return null;
+  return { count: list.length, best: Math.max.apply(null, list.map(e => e.value || 0)) };
+}
+function pintarHistorialSemilla() {
+  const caja = document.getElementById('historial-semilla');
+  const entrada = document.getElementById('entrada-siembra');
+  if (!caja || !entrada) return;
+  const h = historialDe(entrada.value);
+  if (!h) { caja.hidden = true; caja.textContent = ''; return; }
+  caja.hidden = false;
+  caja.textContent = h.count + (h.count === 1 ? ' thaw' : ' thaws') + ' from this seed · best ' + h.best;
+}
+
+// a word that comes back is worth seeing: how many thaws on this shelf carry it.
+// Once per thaw, not once per verse. It changes nothing about the value or the
+// ending; it is only a count next to the word.
+function vecesEnEstante(word, entries) {
+  const needle = '«' + word + '»';
+  return entries.filter(e => (e.lines || []).some(l => String(l).indexOf(needle) > -1)).length;
+}
+function palabrasQueVuelven(e, entries) {
+  const out = [];
+  (e.lines || []).forEach(l => (String(l).match(/«[^»]+»/g) || []).forEach(tok => {
+    const word = tok.slice(1, -1);
+    if (out.some(v => v.word === word)) return;
+    const veces = vecesEnEstante(word, entries);
+    if (veces > 1) out.push({ word, veces });
+  }));
+  return out;
+}
+
+function pintarEstante() {
+  const entries = leerEstante();
+  const hay = estanteDisponible();
+  ['estante', 'estante-final'].forEach(id => {
+    const caja = document.getElementById(id);
+    if (!caja) return;
+    const lista = caja.querySelector('.estante-lista');
+    const cuenta = caja.querySelector('.estante-cuenta');
+    const aviso = caja.querySelector('.estante-aviso');
+    if (!lista || !cuenta || !aviso) return;
+    // an empty shelf still shows its door: bring my shelf is how a new browser
+    // gets one, so it cannot live behind a list that is not there yet
+    caja.classList.toggle('escondido', !hay);
+    cuenta.textContent = entries.length === 0 ? 'no thaws kept yet'
+      : entries.length === 1 ? '1 thaw kept' : entries.length + ' thaws kept';
+    // a restore message stays until the next shelf action, not for a few seconds
+    aviso.textContent = hay ? estanteAviso : 'this browser keeps no shelf (private mode or a file opened from disk); the game still plays.';
+    aviso.hidden = hay ? !estanteAviso : false;
+    lista.innerHTML = '';
+    entries.forEach((e, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'deshielo';
+      b.setAttribute('aria-expanded', 'false');
+      const fecha = e.local || (e.at ? new Date(e.at).toLocaleDateString() : '');
+      b.innerHTML = '<span class="fecha">' + escapar(fecha) + '</span><span class="semilla">' + escapar(e.code) + '</span><span class="titulo">' + escapar(e.title) + '</span>';
+      const poem = document.createElement('div');
+      poem.className = 'poema-leido';
+      poem.hidden = true;
+      const clave = document.createElement('div');
+      clave.className = 'poema-clave';
+      clave.textContent = 'seed ' + e.code + ' · ' + e.title + ' · ' + e.bloomed + (e.bloomed === 1 ? ' bloom' : ' blooms') + ' · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + (e.metric === 2 ? '' : ' · kept under the old count');
+      const versos = document.createElement('div');
+      const hero = e.hero || (e.lines || []).find(l => / stood in the frost/.test(l)) || null;
+      versos.innerHTML = e.lines.map(l => '<div class="verso' + (l === hero ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + escapar(e.themes[l]) + '</span>' : '') + escapar(l) + '</div>').join('');
+      // the words that come back are counted above the poem, never inside a
+      // verse: the poem stays exactly as it was written and read
+      const vueltas = palabrasQueVuelven(e, entries);
+      if (vueltas.length) {
+        const antes = document.createElement('div');
+        antes.className = 'kept-before';
+        antes.textContent = 'kept before: ' + vueltas.map(v => '«' + v.word + '» · ' + v.veces + ' thaws').join(', ');
+        poem.append(clave, antes, versos);
+      } else {
+        poem.append(clave, versos);
+      }
+      b.onclick = () => {
+        const open = poem.hidden;
+        poem.hidden = !open;
+        b.setAttribute('aria-expanded', String(open));
+      };
+      lista.append(b, poem);
+    });
+    lista.hidden = entries.length === 0;
+    lista.classList.toggle('cortada', lista.scrollHeight > lista.clientHeight + 1);
+    pintarSaludoEstante();
+    const vaciar = caja.querySelector('.estante-vaciar');
+    if (vaciar) {
+      vaciar.hidden = entries.length === 0;
+      vaciar.textContent = 'empty the shelf';
+      vaciar.onclick = () => {
+        if (vaciar.dataset.armado !== '1') {
+          vaciar.dataset.armado = '1';
+          vaciar.textContent = 'click again to empty';
+          clearTimeout(vaciar._t);
+          vaciar._t = setTimeout(() => { vaciar.dataset.armado = ''; vaciar.textContent = 'empty the shelf'; }, 4000);
+          return;
+        }
+        vaciar.dataset.armado = '';
+        vaciar.textContent = 'empty the shelf';
+        estanteAviso = '';
+        vaciarEstante();
+      };
+    }
+    const copiar = caja.querySelector('.estante-copiar');
+    const traer = caja.querySelector('.estante-traer');
+    const pegar = caja.querySelector('.estante-pegar');
+    const texto = caja.querySelector('.estante-texto');
+    const restaurar = caja.querySelector('.estante-restaurar');
+    if (copiar) {
+      copiar.hidden = entries.length === 0;
+      copiar.onclick = async () => {
+        const text = textoEstante();
+        let done = false;
+        try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); done = true; } } catch (_) {}
+        if (!done) {
+          const ta = document.createElement('textarea');
+          ta.value = text; document.body.append(ta); ta.select();
+          try { done = document.execCommand('copy'); } catch (_) {}
+          ta.remove();
+        }
+        copiar.textContent = done ? 'shelf copied' : 'copy failed — open bring my shelf to see it';
+        if (!done && pegar && texto) { pegar.hidden = false; texto.value = text; }
+        setTimeout(() => { copiar.textContent = 'copy my shelf'; }, 2600);
+      };
+    }
+    if (traer) {
+      traer.hidden = false;
+      traer.onclick = () => {
+        if (!pegar) return;
+        pegar.hidden = !pegar.hidden;
+        if (!pegar.hidden && texto) { texto.value = ''; texto.focus(); }
+      };
+    }
+    if (restaurar && texto && pegar) {
+      restaurar.onclick = () => {
+        const res = restaurarEstante(texto.value);
+        if (!res.ok) { estanteAviso = res.why; pintarEstante(); return; }
+        estanteAviso = res.added + (res.added === 1 ? ' thaw restored' : ' thaws restored')
+          + (res.already ? ' · ' + res.already + ' already here' : '')
+          + (res.rejected ? ' · ' + res.rejected + ' could not be read' : '');
+        texto.value = '';
+        pegar.hidden = true;
+        pintarEstante();
+      };
+    }
+  });
+}
+
+// the hoard counts words, not flowers: say how many words were kept out of how
+// many blooms, so four blooms of two words never reads as four words
+function keptLabel(e) {
+  const kept = e.value - e.born * 2;
+  return kept + ' ' + (kept === 1 ? 'word' : 'words') + ' kept from ' + e.bloomed + ' ' + (e.bloomed === 1 ? 'bloom' : 'blooms');
+}
+
+// every verse carries the same name the strip uses while playing: the theme for
+// a plain line, and its own name for the frost, born and closing lines
+function rotuloDeVerso(l, g) {
+  // the frost, born and dead lines name themselves, whatever words they carry
+  // the hero verse is asked for, never read off its words: the line may say
+  // anything the frost did, and it is still the frost line
+  if (g && l === V.heroVerse(g)) return 'frost';
+  if (/child of|never heard before/.test(l)) return 'born';
+  if (/winter keeps/.test(l)) return 'lost';
+  const ws = (l.match(/«[^»]+»/g) || []).map(x => x.slice(1, -1));
+  // a line with no words is the closing line, and a thaw with no poem at all
+  // leaves it unlabelled instead of calling it a close
+  if (!ws.length) return (g && g.poem && g.poem.length === 0) ? '' : 'closing';
+  const themes = [...new Set(ws.map(w => {
+    const rec = (g.bloomRecords || []).find(r => r.word === w);
+    return rec && rec.theme ? rec.theme : V.themeOf(w, g);
+  }))];
+  return themes.join(' · ');
+}
+
+function mostrarFinal() {
+  const mas = document.getElementById('mas-final');
+  const filaMas = document.getElementById('fila-mas');
+  if (mas && filaMas && !mas.dataset.listo) {
+    mas.dataset.listo = '1';
+    mas.onclick = () => {
+      const open = filaMas.classList.contains('escondido');
+      filaMas.classList.toggle('escondido', !open);
+      mas.setAttribute('aria-expanded', String(open));
+      mas.textContent = open ? 'less' : 'more';
+    };
+  }
+  const lineaEstante = document.querySelector('#estante-final .estante-linea');
+  if (lineaEstante && !lineaEstante.dataset.listo) {
+    lineaEstante.dataset.listo = '1';
+    lineaEstante.onclick = () => plegarEstante();
+  }
+    const e = g.ending;
+    $('final-titulo').textContent = e.title;
+    const fs = $('final-sub');
+    if (e.subtitle) { fs.textContent = e.subtitle; fs.style.display = ''; } else { fs.style.display = 'none'; }
+    // the poem the winter earned rises verse by verse, not as a dumped page
+    // the key to the poem, at the moment of payoff: these words are your harvest
+    $('final-clave').textContent = e.bloomed ? 'the harvest, read aloud: every verse is a word that bloomed in your garden.' : 'nothing bloomed in fourteen nights; this is all the thaw can read.';
+    $('final-poema').innerHTML = e.lines.map(l => {
+      const rotulo = rotuloDeVerso(l, g);
+      return '<div class="verso' + (l === e.hero ? ' verso-helada' : '') + '">'
+        + (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '') + l + '</div>';
+    }).join('');
+    [...$('final-poema').children].forEach((v, i) => { v.style.animationDelay = (i * 0.65) + 's'; });
+    prepararLectura();
+    // the thaw garden: what bloomed stands in flower, what winter keeps lies withered
+    const jardin = $('final-jardin');
+    jardin.innerHTML = '';
+    const keptWords = [...new Set(g.poem)];
+    keptWords.forEach(w => {
+      const flor = document.createElement('span');
+      flor.className = 'final-flor fam-' + V.familyOf(w) + (g.bloomRecords.some(r => r.word === w && r.scarred) ? ' marcada' : '');
+      flor.append(hoardFlower());
+      const nombre = document.createElement('b');
+      nombre.textContent = '«' + w + '»';
+      flor.append(nombre);
+      jardin.append(flor);
+    });
+    const winterKept = [...new Set(g.lost)].filter(w => !g.poem.includes(w));
+    winterKept.forEach(w => {
+      const seca = document.createElement('span');
+      seca.className = 'final-marchita';
+      seca.append(witheredFlower());
+      const nombre = document.createElement('b');
+      nombre.textContent = '«' + w + '»';
+      seca.append(nombre);
+      jardin.append(seca);
+    });
+    if (keptWords.length || winterKept.length) {
+      jardin.setAttribute('role', 'img');
+      jardin.setAttribute('aria-label',
+        (keptWords.length ? 'the garden the thaw found: ' + keptWords.map(w => '«' + w + '»' + (g.bloomRecords.some(r => r.word === w && r.scarred) ? ' (frost-marked)' : '')).join(', ') : 'nothing bloomed') +
+        (winterKept.length ? ' — winter keeps ' + winterKept.map(w => '«' + w + '»').join(', ') : ''));
+    } else {
+      jardin.removeAttribute('role');
+      jardin.removeAttribute('aria-label');
+    }
+    const stats = $('final-stats');
+    const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const guardadas = e.value - e.born * 2;
+    stats.textContent =
+      guardadas + ' ' + (guardadas === 1 ? 'word' : 'words') + ' kept' +
+      ' · hoard value ' + e.value + (e.value < 8 ? ' · the hoard sings at 8' : '');
+    // the run's ledger lives behind more: seven numbers under a poem read as a
+    // spreadsheet, and none of them is lost, only put one click away
+    const detalle = $('final-detalle');
+    if (detalle) {
+      detalle.textContent =
+        'you survived ' + plural(e.days, 'night', 'nights') + ' · ' +
+        plural(e.bloomed, 'bloom', 'blooms') + ' · ' + plural(e.lost, 'lost', 'lost') + ' · ' +
+        plural(e.grafts, 'graft', 'grafts') + ' · diversity ' + e.diversity + '/4' +
+        (e.born ? ' · hoard value counts a grafted word as three: ' + plural(e.born, 'grafted word', 'grafted words') : '');
+    }
+    // a player who never lit a row may not know a lamp covers three beds: say it
+    // once, after the numbers, and never as a reproach
+    if (!g.taughtLamp) {
+      const pista = document.createElement('div');
+      pista.className = 'pista-lampara';
+      pista.textContent = 'one lamp lights a whole row: three words can grow at once.';
+      stats.append(pista);
+    }
+    stats.append(document.createElement('br'), document.createTextNode('seed: ' + e.code));
+    guardarDeshielo(e);
+    borrarCorrida();
+    pintarEstante();
+    $('pantalla-final').classList.remove('escondido');
+    $('app').inert = true;
+    // the thaw lands on its first control, not on a button hidden behind more
+    $('repetir-siembra').focus({ preventScroll: true });
+  }
+
+  const escrito = new Set();
+  new MutationObserver(() => {
+    if (!g) return;
+    document.querySelectorAll('#camas .cama.florece .palabra, #camas .palabra.eco-word').forEach(el => {
+      const k = g.day + '|' + el.textContent;
+      if (escrito.has(k)) return;
+      escrito.add(k);
+      el.style.setProperty('--n', Math.max(1, el.textContent.length));
+      el.classList.add('escribe');
+    });
+  }).observe($('camas'), { childList: true });
+
+  if (location.hash.startsWith('#demo')) {
+    const m = location.hash.match(/#demo-?(\d+)?/);
+    const noches = m && m[1] ? parseInt(m[1], 10) : 0;
+    empezar('demo');
+    for (let n = 0; n < noches && !g.over; n++) {
+      for (let i = 0; i < V.BEDS && g.actions > 0; i++) {
+        const p = g.beds[i];
+        if (p && p.water === 0) V.water(g, i);
+      }
+      for (let i = 0; i < V.BEDS && g.actions > 0; i++) {
+        const p = g.beds[i];
+        if (p && !p.sheltered && V.frostDamage(g, p) > 0 && p.health <= 2) V.shelter(g, i);
+      }
+      for (let i = 0; i < V.BEDS && g.actions > 0; i++) {
+        if (!g.beds[i] && g.pouch.length && g.beds.filter(Boolean).length < 6) { V.plantAt(g, i, g.pouch[0]); delete bloomEchoes[i]; delete witherEchoes[i]; delete graftEchoes[i]; }
+      }
+      V.endDay(g);
+    }
+    render();
+  }
+
+  // the shelf is painted before the first night, from what this browser kept
+  pintarEstante();
+  pintarHistorialSemilla();
+  // a run left half-walked offers itself before the player starts over
+  pintarContinuar();
+})();
+</script>
+</body>
+</html>

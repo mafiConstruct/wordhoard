@@ -1134,7 +1134,7 @@ test('a word the frost would take tonight says so, and shelter lifts the sentenc
   await expect(bed.locator('.aviso-helada')).not.toHaveClass(/mortal/);
   await page.click('[data-modo="regar"]');
   await bed.click(); // wet: the bite deepens to −4 — its whole health
-  await expect(bed.locator('.aviso-helada')).toHaveText('the frost tonight would take it (−4)');
+  await expect(bed.locator('.aviso-helada')).toHaveText('the frost would take it (−4)');
   await expect(bed.locator('.aviso-helada')).toHaveClass(/mortal/);
   await expect(bed).toHaveAttribute('aria-label', /the frost tonight would kill it \(−4\)/);
   await page.click('[data-modo="abrigar"]');
@@ -1192,7 +1192,7 @@ test('a word without thirst never shows the thirsty warning', async ({ page }) =
   await expect(bed).not.toHaveClass(/sedienta/);
 });
 
-test('frost and thirst warnings stack on a word that faces both', async ({ page }) => {
+test('frost and thirst on one word: the frost line shows, thirst waits in the bed label', async ({ page }) => {
   // declared fixture: calm first night, force-1 frost on night 2 — not a played run
   await page.goto('/index.html');
   await page.evaluate(() => {
@@ -1209,9 +1209,56 @@ test('frost and thirst warnings stack on a word that faces both', async ({ page 
   await bed.click(); // plant lantern (flame, thirst normal), never water it
   await page.click('#noche'); // night 2: frost force 1, lantern dry and old enough to thirst
   await expect(bed.locator('.aviso-helada')).toHaveText('the frost will bite tonight (−2)');
-  await expect(bed.locator('.aviso-sed')).toHaveText('it will go thirsty tonight (−1)');
+  // one line per bed: the thirst that lost the race waits in the label
+  await expect(bed.locator('.aviso-sed')).toHaveCount(0);
+  await expect(bed).toHaveAttribute('title', 'the frost will bite tonight (−2) · it will go thirsty tonight (−1)');
   await expect(bed).toHaveAttribute('aria-label', /frost threatens it tonight \(−2\)/);
   await expect(bed).toHaveAttribute('aria-label', /will go thirsty tonight/);
+});
+
+test('the nine beds stand whole on one screen, three equal rows, one notice line each', async ({ page }) => {
+  // declared fixture: six beds old, dry and facing a force-2 frost, so several
+  // beds carry a notice at once — the case that used to push the third row down
+  await page.setViewportSize({ width: 1152, height: 720 });
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const state = original('grid-fixture');
+      state.pouch = ['ember', 'ivy', 'owl', 'elm', 'bark', 'salt'];
+      state.actions = 12;
+      ['ember', 'ivy', 'owl', 'elm', 'bark', 'salt'].forEach((w, i) => VERBO.plantAt(state, i, w));
+      state.beds.forEach(b => { if (b) { b.age = 2; b.water = 0; } });
+      state.forecast = 2;
+      state.actions = 3;
+      return state;
+    };
+  });
+  await page.click('#comenzar');
+  await expect(page.locator('#camas > .cama')).toHaveCount(9);
+  await expect(page.locator('#camas > .cama .aviso-helada').first()).toHaveText(/the frost will bite tonight/);
+  const geo = await page.evaluate(() => {
+    const camas = [...document.querySelectorAll('#camas > .cama')];
+    const rect = e => e.getBoundingClientRect();
+    const cortados = sel => camas.filter(c => {
+      const e = c.querySelector(sel);
+      return e && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1;
+    }).length;
+    return {
+      altos: [0, 1, 2].map(f => Math.round(rect(camas[f * 3]).height)),
+      bajos: camas.map(c => Math.round(rect(c).bottom)),
+      pantalla: innerHeight,
+      cortadosPalabra: cortados('.palabra'),
+      cortadosAviso: cortados('.aviso-helada, .aviso-sed'),
+      avisos: camas.filter(c => (c.querySelector('.aviso-helada, .aviso-sed') || {}).textContent).length,
+    };
+  });
+  expect(geo.avisos).toBeGreaterThanOrEqual(3);
+  expect(geo.altos[0]).toBe(geo.altos[1]);
+  expect(geo.altos[1]).toBe(geo.altos[2]);
+  expect(Math.max(...geo.bajos)).toBeLessThanOrEqual(geo.pantalla);
+  expect(geo.cortadosPalabra).toBe(0);
+  expect(geo.cortadosAviso).toBe(0);
 });
 
 test('a graft shows its child and its cost before committing, and lets you reconsider', async ({ page }) => {
