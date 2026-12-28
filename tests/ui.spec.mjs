@@ -670,22 +670,27 @@ test('the thaw poem rises verse by verse', async ({ page }) => {
     const opacities = await versos.evaluateAll(els => els.map(el => getComputedStyle(el).opacity));
     expect(opacities.every(o => o === '1')).toBe(true);
   }).toPass({ timeout: count * 700 + 3000 });
-  // one bloom reads as one word kept, not "1 words"
-  await expect(page.locator('#final-stats')).toContainText('1 word kept from 1 bloom');
+  // one bloom reads as one word kept, not "1 words", and the blooms it came
+  // from wait behind more with the rest of the ledger
+  await expect(page.locator('#final-stats')).toContainText('1 word kept');
   await expect(page.locator('#final-stats')).not.toContainText('1 words');
+  await expect(page.locator('#final-stats')).not.toContainText('bloom');
   // the hoard value is on the ending, and it agrees with the born count it names
   // the lamp hint is a thaw-only line and is not part of the copied poem
   const st = (await page.locator('#final-stats').textContent()).replace('one lamp lights a whole row: three words can grow at once.', '');
   await expect(page.locator('#final-stats')).toHaveCSS('color', 'rgb(156, 200, 160)'); // #9cc8a0, the shipped ledger green
-  const born = /\((\d+) grafted words?, counted double\)/.exec(st);
   expect(st).toMatch(/hoard value \d+/);
+  await page.click('#mas-final');
+  const det = await page.locator('#final-detalle').textContent();
+  const born = /(\d+) grafted words?/.exec(det);
   expect(Number(/hoard value (\d+)/.exec(st)[1])).toBe(1 + (born ? Number(born[1]) : 0));
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.copiedPoem = text; } } }));
-  await page.click('#mas-final');
   await page.click('#copiar-poema');
   await expect(page.locator('#copiar-poema')).toContainText('copied');
   const copy = await page.evaluate(() => window.copiedPoem);
-  expect(copy).toContain(st.split('seed:')[0].trim());
+  // the copied poem is plain text: it may carry the whole ledger, but never the
+  // count with the wrong plural
+  expect(copy).toMatch(/hoard value \d+/);
   expect(copy).not.toContain('1 grafts');
 
 });
@@ -1958,4 +1963,36 @@ test('the thaw clears the saved run, and a new seed replaces it', async ({ page 
   expect(guardado.code).toBe('resume-10');
   expect(guardado.actions).toHaveLength(1); // one plant, nothing carried over
   expect(guardado.actions[0][0]).toBe('p');
+});
+
+test('the thaw line keeps three things and more holds the rest, with nothing lost', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.fill('#entrada-siembra', 'ledger-1');
+  await page.click('#comenzar');
+  const bed = page.locator('#camas > .cama').first();
+  await bed.click(); // one word, so kept and blooms are both there to move
+  for (let n = 0; n < 14; n++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.click('#noche');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  // the line under the poem says what the run felt like: words kept, hoard
+  // value, and the note about what the value is for. No nights, no losses,
+  // no grafts, no diversity, no blooms.
+  const linea = (await page.locator('#final-stats').innerText()).split('\n')[0];
+  expect(linea).toMatch(/^\d+ words? kept · hoard value \d+( · the hoard sings at 8)?$/);
+  expect(linea).not.toMatch(/night|bloom|graft|diversity|lost/);
+  // the rest is one click away, not gone
+  const detalle = page.locator('#final-detalle');
+  await expect(detalle).toBeHidden();
+  await page.click('#mas-final');
+  await expect(detalle).toBeVisible();
+  const det = await detalle.innerText();
+  expect(det).toMatch(/you survived \d+ nights?/);
+  expect(det).toMatch(/\d+ blooms?/);
+  expect(det).toMatch(/\d+ lost/);
+  expect(det).toMatch(/\d+ grafts?/);
+  expect(det).toMatch(/diversity \d\/4/);
+  // the seed and the lamp hint stay on the line, where they were
+  await expect(page.locator('#final-stats')).toContainText('seed: ledger-1');
 });
