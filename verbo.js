@@ -136,7 +136,7 @@
     }
     const t = traits(word);
     const vig = !!state.vigorous[word];
-    state.beds[bed] = { word, theme: themeOf(word, state), scarred: false, grafted: vig, parents: vig && state.parents[word] ? state.parents[word].slice() : null, stage: vig ? 2 : 0, progress: vig ? 2 : 0, water: 0, health: vig ? 5 : 4, age: 0, dry: 0, lit: false, sheltered: false, traits: t };
+    state.beds[bed] = { word, theme: themeOf(word, state), scarred: false, grafted: vig, parents: vig && state.parents[word] ? state.parents[word].slice() : null, stage: 0, progress: vig ? 2 : 0, water: 0, health: vig ? 5 : 4, age: 0, dry: 0, lit: false, sheltered: false, traits: t };
     state.pouch.splice(state.pouch.indexOf(word), 1);
     state.actions--;
     say(state, 'you planted «' + word + '».');
@@ -166,6 +166,9 @@
     if (!A || !B) return null;
     // same bar the garden shows: only grown stems intertwine
     if (A.stage < 2 || B.stage < 2) { say(state, 'graft needs two grown words (bigger stems); keep tending these.'); return null; }
+    // measured twice: a born word that can be grafted again becomes the main way
+    // to spend a night for less than it costs. See DECISIONS 2026-11-30 and 2026-12-28.
+    if (A.grafted || B.grafted) { say(state, 'a born word will not take a second graft; let it bloom.'); return null; }
     const w = blend(A.word, B.word);
     state.beds[bedA] = null; state.beds[bedB] = null;
     state.pouch.push(w);
@@ -176,7 +179,7 @@
     state.actions -= 2;
     say(state, 'you grafted «' + A.word + '» with «' + B.word + '»: «' + w + '» was born, a new and vigorous word.');
     // the first born word teaches the line: a born word is a stem too
-    if (state.grafts === 1) say(state, 'A born word is a stem too: it will take another graft.');
+    if (state.grafts === 1) say(state, 'A born word is vigorous: it starts with a head start and blooms fast.');
     return w;
   }
 

@@ -285,12 +285,13 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   ok(h.bloomRecords.some(r=>r.scarred)&&h.ending.lines.some(l=>l.includes('stood in the frost')),'a genuinely scarred bloom earns its own verse');
 }
 
-// 12. A born word can be grafted again: the line goes deeper than one generation
+// 12. A born word refuses a second graft: the night is better spent on a bloom
 {
   const g = V.newGame('graft-line');
   g.pouch = ['elm', 'silt', 'frost', 'bark'];
   V.plantAt(g, 0, 'elm'); V.plantAt(g, 1, 'silt');
   for (let n = 0; n < 4; n++) {
+    g.actions = 9;
     for (const bed of [0, 1]) { V.water(g, bed); V.light(g, bed); }
     V.endDay(g);
     if (g.beds[0] && g.beds[0].stage >= 2 && g.beds[1] && g.beds[1].stage >= 2) break;
@@ -301,39 +302,37 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   ok(!!born, 'first graft makes a word: ' + born);
   ok(g.vigorous[born] === true, 'the born word arrives vigorous');
   V.plantAt(g, 2, born);
-  ok(g.beds[2] && g.beds[2].grafted === true && g.beds[2].stage >= 2, 'a born word is planted already a stem');
+  ok(g.beds[2] && g.beds[2].grafted === true && g.beds[2].stage === 0 && g.beds[2].progress === 2, 'a born word is planted as a sprout with a head start');
   V.plantAt(g, 3, 'bark');
-  const grow = bed => { for (let n = 0; n < 5 && g.beds[bed] && g.beds[bed].stage < 2; n++) { g.actions = 9; V.water(g, bed); V.light(g, bed); V.endDay(g); } };
-  grow(2); grow(3);
-  ok(g.beds[2] && g.beds[2].stage >= 2 && g.beds[3] && g.beds[3].stage >= 2, 'born word and fresh word both reach stem stage');
-  g.actions = 3;
+  g.beds[2].stage = 2; g.beds[3].stage = 2;
+  ok(g.beds[2].stage === 2 && g.beds[3].stage === 2, 'born word and fresh word both stand as stems');
+  const before = g.actions;
   const second = V.graft(g, 2, 3);
-  ok(!!second, 'a born word takes a second graft: ' + second);
-  ok(second !== born, 'the second graft makes a different word');
+  ok(second === null, 'a born word refuses a second graft');
+  ok(g.actions === before && g.beds[2] && g.beds[3], 'the refusal costs nothing: both stems stay');
 }
 
-// 13. The first born word teaches the graft chain, once
+// 13. The first born word explains what it is worth, once
 {
   const g = V.newGame('graft-hint');
   g.pouch = ['elm', 'silt', 'frost', 'bark'];
   V.plantAt(g, 0, 'elm'); V.plantAt(g, 1, 'silt');
   for (let n = 0; n < 4; n++) {
+    g.actions = 9;
     for (const bed of [0, 1]) { V.water(g, bed); V.light(g, bed); }
     V.endDay(g);
     if (g.beds[0] && g.beds[0].stage >= 2 && g.beds[1] && g.beds[1].stage >= 2) break;
   }
   g.actions = 3;
   const born = V.graft(g, 0, 1);
-  const hint = 'A born word is a stem too';
+  const hint = 'A born word is vigorous';
   const countHint = () => g.log.filter(l => l.indexOf(hint) > -1).length;
   ok(!!born && countHint() === 1, 'the first born word gets the hint, once: ' + countHint());
-  V.plantAt(g, 2, born);
-  V.plantAt(g, 3, 'bark');
-  const grow = bed => { for (let n = 0; n < 5 && g.beds[bed] && g.beds[bed].stage < 2; n++) { g.actions = 9; V.water(g, bed); V.light(g, bed); V.endDay(g); } };
-  grow(2); grow(3);
+  V.plantAt(g, 2, 'bark'); V.plantAt(g, 3, 'frost');
+  g.beds[2].stage = 2; g.beds[3].stage = 2;
   g.actions = 3;
-  const second = V.graft(g, 2, 3);
-  ok(!!second && countHint() === 1, 'the hint is not repeated on later grafts: ' + countHint());
+  V.graft(g, 2, 3);
+  ok(countHint() === 1, 'the hint is not repeated on later grafts: ' + countHint());
 }
 
 console.log('checks run: ' + checks);
