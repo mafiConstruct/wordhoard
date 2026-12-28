@@ -361,10 +361,22 @@ header .datos #codigo { white-space: nowrap; }
   border-bottom: 1px solid var(--line); background: #0c120ccc; }
 #caja-poema .franja-titulo { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #86b58a; white-space: nowrap; }
 /* the strip keeps its tallest height from the first night: the poem grows
-   inside it and scrolls when it needs more, so nothing below it ever moves */
-#caja-poema .poema { display: block; height: 84px; overflow-y: auto;
+   inside it and scrolls when it needs more, so nothing below it ever moves.
+   The height is a whole number of rows (4 x 24px) so a verse is never cut in
+   half, and a fade at the bottom says there is more. */
+#caja-poema.franja-poema { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: start; }
+#caja-poema .franja-titulo { grid-column: 1; grid-row: 1; }
+#caja-poema .poema-caja { grid-column: 2; grid-row: 1; position: relative; min-width: 0; }
+#caja-poema .poema { display: block; height: 92px; overflow-y: auto;
   scrollbar-width: thin; padding-right: 4px; box-sizing: border-box; }
 @media (max-width: 420px) { #caja-poema .poema { height: 46px; } }
+#caja-poema .presupuesto { grid-column: 2; grid-row: 2; font-size: 10px; letter-spacing: .12em;
+  text-transform: uppercase; color: #8fbf8f; white-space: nowrap; padding-top: 4px; }
+#caja-poema .presupuesto[hidden] { display: none; }
+#caja-poema .poema-fade { position: absolute; left: 0; right: 4px; bottom: 0; height: 18px;
+  pointer-events: none; opacity: 0; transition: opacity .15s;
+  background: linear-gradient(to bottom, #0c120c00, #0c120ce8); }
+#caja-poema.corta .poema-fade { opacity: 1; }
 #caja-poema .poema { font-size: 13px; line-height: 1.6; color: #cfe6cf; }
 #caja-poema .poema .verso { margin-bottom: 2px; }
 #caja-poema .poema .verso-helada { color: var(--amber); }
@@ -473,7 +485,12 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   <div id="cielo" aria-hidden="true"></div>
   <div class="franja-poema" id="caja-poema">
     <span class="franja-titulo">the poem so far<span id="franja-historial"></span></span>
-    <div class="poema" id="poema-en-curso"></div>
+    <div class="poema-caja">
+      <div class="poema" id="poema-en-curso"></div>
+      <div class="poema-fade" aria-hidden="true"></div>
+    </div>
+    <!-- the budget is a fixed line under the verses, never inside the scroll -->
+    <div class="presupuesto" id="presupuesto-verso" hidden></div>
   </div>
   <main>
     <div id="camas"></div>
@@ -898,8 +915,29 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     }
     const caja = $('poema-en-curso');
     if (!caja || !g) return;
+    // the budget line and the fade belong to the strip, not to the poem: they
+    // are set on every render, even the empty one, so the strip never changes
+    // height because of what the poem happens to say
+    const presupuesto = $('presupuesto-verso');
+    const fijarPresupuesto = (texto) => {
+      if (!presupuesto) return;
+      presupuesto.hidden = !texto;
+      presupuesto.textContent = texto || '';
+    };
+    const marcarCorte = () => {
+      const franjaCaja = document.getElementById('caja-poema');
+      if (!franjaCaja) return;
+      requestAnimationFrame(() => {
+        const ultima = caja.lastElementChild;
+        const abajo = ultima ? ultima.getBoundingClientRect().bottom : 0;
+        const borde = caja.getBoundingClientRect().bottom;
+        franjaCaja.classList.toggle('corta', abajo > borde + 1);
+      });
+    };
     if (!g.over && !g.poem.length) {
       caja.innerHTML = '<div class="vacio">no flower yet: the poem starts with the first bloom.</div>';
+      fijarPresupuesto(g.actions > 0 ? 'next verse · 0/16' : '');
+      marcarCorte();
       return;
     }
     const lines = g.over && g.ending ? g.ending.lines : V.composePoem(g);
@@ -930,12 +968,19 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         : (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '');
       return '<div class="linea">' + tag + '<div class="verso' + (l === hero ? ' verso-helada' : '') + '">' + l + '</div></div>';
     }).join('');
-    // while there are actions left, the verse still to be filled shows its budget
+    // the budget is a fixed line under the verses: it never scrolls with them,
+    // so the number the player is watching is always in the same place
     const openVerse = lastWords < 3 && lastBudget < 16;
-    const fantasma = (!g.over && g.actions > 0)
-      ? '<div class="linea"><span class="tema-verso fantasma">' + (openVerse ? 'verse · ' + lastBudget + '/16' : 'next verse · 0/16') + '</span></div>'
-      : '';
-    caja.innerHTML = html + fantasma;
+    const abierto = !g.over && g.actions > 0;
+    fijarPresupuesto(abierto ? (openVerse ? 'verse · ' + lastBudget + '/16' : 'next verse · 0/16') : '');
+    // the scroll always opens on the first line, and the fade appears only when
+    // there is more below the four rows the strip reserves
+    const antes = caja.dataset.lineas;
+    caja.innerHTML = html;
+    if (antes !== String(lines.length)) { caja.scrollTop = 0; caja.dataset.lineas = String(lines.length); }
+    // the fade says there is a row below the four the strip shows; a row that
+    // fits is never marked as cut
+    marcarCorte();
   }
 
   function render(primero) {

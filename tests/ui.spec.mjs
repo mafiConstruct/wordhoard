@@ -1597,7 +1597,8 @@ test('a plant names its theme before it blooms, and the verse shows it', async (
     expect(ok, 'unexpected line tag: ' + t).toBe(true);
   }
   // and while actions remain, the verse still to be filled shows its budget
-  await expect(page.locator('#poema-en-curso .fantasma')).toHaveText(/^(verse · \d+\/16|next verse · 0\/16)$/);
+  // the budget line sits under the verses, fixed, and never scrolls with them
+  await expect(page.locator('#presupuesto-verso')).toHaveText(/^(verse · \d+\/16|next verse · 0\/16)$/);
 });
 
 test('the line that names the dead is tagged lost, at the thaw and in the strip', async ({ page }) => {
@@ -2104,6 +2105,8 @@ test('the poem strip keeps its tallest height, so nothing below it moves', async
   };
   await page.goto('/index.html');
   await page.click('#comenzar');
+  await expect(page.locator('#app')).toBeVisible();
+  await page.waitForTimeout(250); // the intro fade has settled
   const vacio = await rects();
   await page.goto('/index.html');
   await page.evaluate(() => {
@@ -2118,6 +2121,7 @@ test('the poem strip keeps its tallest height, so nothing below it moves', async
   });
   await page.click('#comenzar');
   expect(await page.locator('#poema-en-curso .verso').count()).toBeGreaterThanOrEqual(2);
+  await page.waitForTimeout(250);
   const lleno = await rects();
   expect(lleno).toEqual(vacio); // the same buttons in the same place, poem or not
   const caja = await page.evaluate(() => {
@@ -2126,4 +2130,67 @@ test('the poem strip keeps its tallest height, so nothing below it moves', async
   });
   expect(caja.overflow).toBe('auto'); // a longer poem scrolls instead of pushing
   await expect(page.locator('#poema-en-curso')).toContainText('«ember»');
+});
+
+test('the poem strip cuts between rows, never through one, and the budget stays put', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const medir = async () => page.evaluate(() => {
+    const caja = document.querySelector('#poema-en-curso');
+    const lineas = [...caja.querySelectorAll('.linea')];
+    const tops = lineas.map(l => l.getBoundingClientRect().top - caja.getBoundingClientRect().top);
+    const pitch = tops.length > 1 ? (tops[tops.length - 1] - tops[0]) / (tops.length - 1) : 0;
+    const c = caja.getBoundingClientRect();
+    const mitad = lineas.some(l => {
+      const r = l.getBoundingClientRect();
+      return r.top < c.bottom - 1 && r.bottom > c.bottom + 1;
+    });
+    return {
+      lineas: lineas.length,
+      pitch: Math.round(pitch),
+      alto: caja.clientHeight,
+      mitad,
+      fade: getComputedStyle(document.querySelector('#caja-poema .poema-fade')).opacity,
+      presupuesto: document.querySelector('#presupuesto-verso').textContent,
+      fuera: !caja.contains(document.querySelector('#presupuesto-verso')),
+      scrollTop: caja.scrollTop,
+    };
+  });
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const rare = VERBO.RARE.slice(0, 6);
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const state = original(code || 'rows-fixture');
+      state.poem = rare.concat(['ivy']);
+      state.bloomed = state.poem.length;
+      state.bloomRecords = state.poem.map((word, i) => ({ word, grafted: i === state.poem.length - 1, scarred: i === 0 }));
+      return state;
+    };
+  });
+  await page.click('#comenzar');
+  await page.waitForTimeout(300);
+  const largo = await medir();
+  expect(largo.lineas).toBeGreaterThan(4);
+  expect(largo.alto % largo.pitch).toBe(0);
+  expect(largo.mitad).toBe(false);
+  expect(largo.fade).toBe('1');
+  expect(largo.fuera).toBe(true);
+  expect(largo.presupuesto).toMatch(/verse · \d+\/16|next verse · 0\/16/);
+  expect(largo.scrollTop).toBe(0);
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const state = original(code || 'short-fixture');
+      state.poem = ['ember'];
+      state.bloomed = 1;
+      state.bloomRecords = [{ word: 'ember', grafted: false }];
+      return state;
+    };
+  });
+  await page.click('#comenzar');
+  await page.waitForTimeout(300);
+  const corto = await medir();
+  expect(corto.fade).toBe('0');
+  expect(corto.mitad).toBe(false);
 });
