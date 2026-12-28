@@ -1589,3 +1589,72 @@ test('a plant names its theme before it blooms, and the verse shows it', async (
   // and while actions remain, the verse still to be filled shows its budget
   await expect(page.locator('#poema-en-curso .fantasma')).toHaveText(/^(verse · \d+\/16|next verse · 0\/16)$/);
 });
+
+test('the line that names the dead is tagged lost, at the thaw and in the strip', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const s = original('dead-line-fixture');
+      s.poem = ['acorn']; s.bloomed = 1;
+      s.bloomRecords = [{ word: 'acorn', grafted: false }];
+      s.lost = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+      return s;
+    };
+  });
+  await page.click('#comenzar');
+  await expect(page.locator('#poema-en-curso .linea', { hasText: 'winter keeps' })).toContainText('lost');
+  for (let n = 0; n < 15; n++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.click('#noche');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  await expect(page.locator('#final-poema .verso', { hasText: 'winter keeps' }).locator('.tema-verso')).toHaveText('lost');
+  await expect(page.locator('#final-poema .verso', { hasText: 'and winter learned' }).locator('.tema-verso')).toHaveText('closing');
+});
+
+test('a shelf can be copied, emptied and brought back without duplicates', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'shelf-one', at: '2026-12-28T10:00:00.000Z', local: '28 Dec, 10:00', title: 'Just enough', metric: 2, value: 5, bloomed: 5, grafts: 0, lines: ['«ivy»'] },
+      { code: 'shelf-two', at: '2026-12-28T11:00:00.000Z', local: '28 Dec, 11:00', title: 'The hoard sings', metric: 2, value: 8, bloomed: 8, grafts: 1, lines: ['«bark»'] },
+    ]));
+  });
+  await page.reload();
+  // the stubs go in after the reload, which is what clears them
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } });
+    window.confirm = () => true;
+  });
+  await expect(page.locator('#estante .estante-cuenta')).toHaveText('2 thaws kept');
+  await page.click('#estante .estante-copiar');
+  const copied = await page.evaluate(() => window.__copied || '');
+  expect(copied.startsWith('WORDHOARD-SHELF-1')).toBe(true);
+  await page.click('#estante .estante-vaciar');
+  await expect(page.locator('#estante .estante-cuenta')).toHaveText('no thaws kept yet');
+  await page.click('#estante .estante-traer');
+  await page.fill('#estante .estante-texto', copied);
+  await page.click('#estante .estante-restaurar');
+  await expect(page.locator('#estante .estante-cuenta')).toHaveText('2 thaws kept');
+  await expect(page.locator('#estante .estante-aviso')).toContainText('2 thaws restored');
+  await page.click('#estante .estante-traer');
+  await page.fill('#estante .estante-texto', copied);
+  await page.click('#estante .estante-restaurar');
+  await expect(page.locator('#estante .estante-aviso')).toContainText('2 already here');
+  await expect(page.locator('#estante .estante-lista .deshielo')).toHaveCount(2);
+  await page.fill('#entrada-siembra', 'shelf-one');
+  await expect(page.locator('#historial-semilla')).toHaveText('1 thaw from this seed · best 5');
+});
+
+test('a pasted shelf never runs or inserts markup', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.click('#estante .estante-traer');
+  await page.fill('#estante .estante-texto', 'WORDHOARD-SHELF-1\n[{"code":"<img src=x onerror=window.__pwned=1>","title":"<b>x</b>","lines":["<b>hi</b>"]}]');
+  await page.click('#estante .estante-restaurar');
+  await expect(page.locator('#estante .estante-lista .deshielo')).toHaveCount(1);
+  expect(await page.evaluate(() => window.__pwned || 0)).toBe(0);
+  expect(await page.locator('#estante .estante-lista img').count()).toBe(0);
+  expect(await page.locator('#estante .estante-lista b').count()).toBe(0);
+  await expect(page.locator('#estante .estante-lista .semilla').first()).toContainText('<img src=x');
+});

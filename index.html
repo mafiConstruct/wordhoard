@@ -387,6 +387,14 @@ header .datos #codigo { white-space: nowrap; }
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%); }
 #estante .estante-vaciar, #estante-final .estante-vaciar { display: block; margin-top: 14px; position: relative; z-index: 1; }
+#estante .estante-transfer, #estante-final .estante-transfer { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+#estante .estante-transfer button, #estante-final .estante-transfer button { font-size: 12px; }
+#estante .estante-pegar, #estante-final .estante-pegar { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+#estante .estante-pegar-ayuda, #estante-final .estante-pegar-ayuda { font-size: 11px; color: #86b58a; margin: 0; }
+#estante .estante-texto, #estante-final .estante-texto { width: 100%; min-height: 74px; font-family: inherit; font-size: 12px;
+  background: #0d1a12; color: var(--bright); border: 1px solid var(--line); border-radius: 4px; padding: 8px; resize: vertical; }
+#estante .estante-restaurar, #estante-final .estante-restaurar { align-self: flex-start; font-size: 12px; }
+#estante .estante-aviso2, #estante-final .estante-aviso2 { font-size: 11px; color: #9cc8a0; }
 #estante .deshielo, #estante-final .deshielo { display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left;
   background: rgba(168,230,163,.06); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
   color: #cfe6cf; font: inherit; font-size: 12px; cursor: pointer; }
@@ -526,6 +534,15 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   <h3>the shelf <span class="estante-cuenta"></span></h3>
   <div class="estante-aviso" hidden></div>
   <div class="estante-lista"></div>
+  <div class="estante-transfer">
+    <button type="button" class="estante-copiar" hidden>copy my shelf</button>
+    <button type="button" class="estante-traer" hidden>bring my shelf</button>
+  </div>
+  <div class="estante-pegar" hidden>
+    <p class="estante-pegar-ayuda">paste a shelf you copied in another browser; nothing is run, and entries already here are left alone.</p>
+    <textarea class="estante-texto" aria-label="paste your shelf text here" placeholder="paste your shelf text here"></textarea>
+    <button type="button" class="estante-restaurar">restore</button>
+  </div>
   <button type="button" class="estante-vaciar" hidden>empty the shelf</button>
 </div>
     
@@ -542,6 +559,15 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       <h3>the shelf <span class="estante-cuenta"></span></h3>
       <div class="estante-aviso" hidden></div>
       <div class="estante-lista"></div>
+      <div class="estante-transfer">
+        <button type="button" class="estante-copiar" hidden>copy my shelf</button>
+        <button type="button" class="estante-traer" hidden>bring my shelf</button>
+      </div>
+      <div class="estante-pegar" hidden>
+        <p class="estante-pegar-ayuda">paste a shelf you copied in another browser; nothing is run, and entries already here are left alone.</p>
+        <textarea class="estante-texto" aria-label="paste your shelf text here" placeholder="paste your shelf text here"></textarea>
+        <button type="button" class="estante-restaurar">restore</button>
+      </div>
       <button type="button" class="estante-vaciar" hidden>empty the shelf</button>
     </div>
     <div id="final-jardin"></div>
@@ -858,6 +884,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     };
     const special = l => / stood in the frost/.test(l) ? 'frost'
       : /child of|never heard before/.test(l) ? 'born'
+      : /winter keeps/.test(l) ? 'lost'
       : 'closing';
     let lastBudget = 0;
     let lastWords = 0;
@@ -865,7 +892,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       const ws = wordsOf(l);
       const themes = [...new Set(ws.map(themeOfWord))];
       const one = ws.length && themes.length === 1 ? themes[0] : null;
-      const plain = !!(one && !/ stood in the frost|child of|never heard before/.test(l));
+      const plain = !!(one && !/ stood in the frost|child of|never heard before|winter keeps/.test(l));
       const letters = ws.join('').length;
       if (plain) { lastBudget = letters; lastWords = ws.length; }
       // only a verse line carries a theme; the frost line, the born line and the
@@ -1919,6 +1946,66 @@ function guardarDeshielo(e) {
     localStorage.setItem(ESTANTE_KEY, JSON.stringify(list.slice(0, ESTANTE_MAX)));
   } catch (_) {}
 }
+// a shelf that can travel: the entries as one block of text, and the same block
+// read back. Reading never runs anything and never inserts markup: every field is
+// checked against a plain shape and every line is printed as text.
+const ESTANTE_PREFIX = 'WORDHOARD-SHELF-1';
+function escapar(t) {
+  return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function textoEstante() {
+  return ESTANTE_PREFIX + '\n' + JSON.stringify(leerEstante());
+}
+function entradaValida(e) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+  const str = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max ? v : null;
+  const num = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 100000 ? v : null;
+  const code = str(e.code, 64), title = str(e.title, 80);
+  if (!code || !title) return null;
+  if (!Array.isArray(e.lines) || !e.lines.length || e.lines.length > 40) return null;
+  const lines = e.lines.filter(l => typeof l === 'string' && l.length <= 160);
+  if (lines.length !== e.lines.length) return null;
+  const out = {
+    code, title, lines: lines.slice(),
+    at: typeof e.at === 'string' && e.at.length <= 40 ? e.at : '',
+    local: typeof e.local === 'string' && e.local.length <= 40 ? e.local : '',
+    value: num(e.value) || 0,
+    bloomed: num(e.bloomed) || 0,
+    grafts: num(e.grafts) || 0,
+  };
+  if (e.metric === 2) out.metric = 2;
+  if (e.themes && typeof e.themes === 'object' && !Array.isArray(e.themes)) {
+    const themes = {};
+    lines.forEach(l => { const t = e.themes[l]; if (typeof t === 'string' && t.length <= 20) themes[l] = t; });
+    if (Object.keys(themes).length) out.themes = themes;
+  }
+  return out;
+}
+function restaurarEstante(raw) {
+  const text = String(raw || '').trim();
+  const body = text.startsWith(ESTANTE_PREFIX) ? text.slice(ESTANTE_PREFIX.length).trim() : text;
+  let parsed;
+  try { parsed = JSON.parse(body); } catch (_) { return { ok: false, why: 'that is not a shelf text.' }; }
+  if (!Array.isArray(parsed)) return { ok: false, why: 'that is not a shelf text.' };
+  const list = leerEstante();
+  const key = e => e.code + '|' + (e.at || '') + '|' + e.title + '|' + (e.lines || []).join('/');
+  const have = new Set(list.map(key));
+  let added = 0, already = 0, rejected = 0;
+  parsed.forEach(raw2 => {
+    const e = entradaValida(raw2);
+    if (!e) { rejected++; return; }
+    if (have.has(key(e))) { already++; return; }
+    have.add(key(e));
+    list.push(e);
+    added++;
+  });
+  list.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  try { localStorage.setItem(ESTANTE_KEY, JSON.stringify(list.slice(0, ESTANTE_MAX))); } catch (_) {}
+  pintarEstante();
+  pintarHistorialSemilla();
+  return { ok: true, added, already, rejected };
+}
+
 function vaciarEstante() {
   if (!window.confirm('Empty the shelf? Every thaw kept in this browser is lost.')) return false;
   try { localStorage.removeItem(ESTANTE_KEY); } catch (_) {}
@@ -1952,8 +2039,11 @@ function pintarEstante() {
     const cuenta = caja.querySelector('.estante-cuenta');
     const aviso = caja.querySelector('.estante-aviso');
     if (!lista || !cuenta || !aviso) return;
-    caja.classList.toggle('escondido', entries.length === 0 && hay);
-    cuenta.textContent = entries.length === 1 ? '1 thaw kept' : entries.length + ' thaws kept';
+    // an empty shelf still shows its door: bring my shelf is how a new browser
+    // gets one, so it cannot live behind a list that is not there yet
+    caja.classList.toggle('escondido', !hay);
+    cuenta.textContent = entries.length === 0 ? 'no thaws kept yet'
+      : entries.length === 1 ? '1 thaw kept' : entries.length + ' thaws kept';
     aviso.textContent = hay ? '' : 'this browser keeps no shelf (private mode or a file opened from disk); the game still plays.';
     aviso.hidden = hay;
     lista.innerHTML = '';
@@ -1963,7 +2053,7 @@ function pintarEstante() {
       b.className = 'deshielo';
       b.setAttribute('aria-expanded', 'false');
       const fecha = e.local || (e.at ? new Date(e.at).toLocaleDateString() : '');
-      b.innerHTML = '<span class="fecha">' + fecha + '</span><span class="semilla">' + e.code + '</span><span class="titulo">' + e.title + '</span>';
+      b.innerHTML = '<span class="fecha">' + escapar(fecha) + '</span><span class="semilla">' + escapar(e.code) + '</span><span class="titulo">' + escapar(e.title) + '</span>';
       const poem = document.createElement('div');
       poem.className = 'poema-leido';
       poem.hidden = true;
@@ -1971,7 +2061,7 @@ function pintarEstante() {
       clave.className = 'poema-clave';
       clave.textContent = 'seed ' + e.code + ' · ' + e.title + ' · ' + e.bloomed + (e.bloomed === 1 ? ' bloom' : ' blooms') + ' · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + (e.metric === 2 ? '' : ' · kept under the old count');
       const versos = document.createElement('div');
-      versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + e.themes[l] + '</span>' : '') + l + '</div>').join('');
+      versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + escapar(e.themes[l]) + '</span>' : '') + escapar(l) + '</div>').join('');
       poem.append(clave, versos);
       b.onclick = () => {
         const open = poem.hidden;
@@ -1980,9 +2070,54 @@ function pintarEstante() {
       };
       lista.append(b, poem);
     });
+    lista.hidden = entries.length === 0;
     lista.classList.toggle('cortada', lista.scrollHeight > lista.clientHeight + 1);
     const vaciar = caja.querySelector('.estante-vaciar');
     if (vaciar) { vaciar.hidden = entries.length === 0; vaciar.onclick = vaciarEstante; }
+    const copiar = caja.querySelector('.estante-copiar');
+    const traer = caja.querySelector('.estante-traer');
+    const pegar = caja.querySelector('.estante-pegar');
+    const texto = caja.querySelector('.estante-texto');
+    const restaurar = caja.querySelector('.estante-restaurar');
+    if (copiar) {
+      copiar.hidden = entries.length === 0;
+      copiar.onclick = async () => {
+        const text = textoEstante();
+        let done = false;
+        try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); done = true; } } catch (_) {}
+        if (!done) {
+          const ta = document.createElement('textarea');
+          ta.value = text; document.body.append(ta); ta.select();
+          try { done = document.execCommand('copy'); } catch (_) {}
+          ta.remove();
+        }
+        copiar.textContent = done ? 'shelf copied' : 'copy failed — open bring my shelf to see it';
+        if (!done && pegar && texto) { pegar.hidden = false; texto.value = text; }
+        setTimeout(() => { copiar.textContent = 'copy my shelf'; }, 2600);
+      };
+    }
+    if (traer) {
+      traer.hidden = false;
+      traer.onclick = () => {
+        if (!pegar) return;
+        pegar.hidden = !pegar.hidden;
+        if (!pegar.hidden && texto) { texto.value = ''; texto.focus(); }
+      };
+    }
+    if (restaurar && texto && pegar) {
+      restaurar.onclick = () => {
+        const res = restaurarEstante(texto.value);
+        const aviso = caja.querySelector('.estante-aviso');
+        if (!aviso) return;
+        aviso.hidden = false;
+        if (!res.ok) { aviso.textContent = res.why; return; }
+        aviso.textContent = res.added + (res.added === 1 ? ' thaw restored' : ' thaws restored')
+          + (res.already ? ' · ' + res.already + ' already here' : '')
+          + (res.rejected ? ' · ' + res.rejected + ' could not be read' : '');
+        texto.value = '';
+        pegar.hidden = true;
+      };
+    }
   });
 }
 
@@ -1998,6 +2133,7 @@ function keptLabel(e) {
 function temaDeVerso(l, g) {
   if (/ stood in the frost/.test(l)) return 'frost';
   if (/child of|never heard before/.test(l)) return 'born';
+  if (/winter keeps/.test(l)) return 'lost';
   const ws = (l.match(/«[^»]+»/g) || []).map(x => x.slice(1, -1));
   const themes = [...new Set(ws.map(w => {
     const rec = (g.bloomRecords || []).find(r => r.word === w);
