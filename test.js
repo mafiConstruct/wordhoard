@@ -2,7 +2,8 @@
 const V = require('./verbo.js');
 
 let fails = 0;
-function ok(cond, msg) { if (!cond) { fails++; console.log('FAIL:', msg); } }
+let checks = 0;
+function ok(cond, msg) { checks++; if (!cond) { fails++; console.log('FAIL:', msg); } }
 
 // 1. Deterministic traits
 ok(V.traits('ember').growth === V.traits('ember').growth, 'deterministic traits');
@@ -283,10 +284,6 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   h.over=false;h.frozenBeds={};V.plantAt(h,0,'salt');h.beds[0].stage=4;h.beds[0].health=20;h.forecast=1;V.endDay(h);V.finish(h);
   ok(h.bloomRecords.some(r=>r.scarred)&&h.ending.lines.some(l=>l.includes('stood in the frost')),'a genuinely scarred bloom earns its own verse');
 }
-console.log(fails === 0 ? 'MEMORY OK' : 'MEMORY FAILURES: ' + fails);
-console.log(fails === 0 ? 'WEATHER OK' : 'WEATHER FAILURES: ' + fails);
-console.log(fails === 0 ? 'ALL OK' : fails + ' FAILURES');
-process.exit(fails === 0 ? 0 : 1);
 
 // 12. A born word can be grafted again: the line goes deeper than one generation
 {
@@ -304,11 +301,43 @@ process.exit(fails === 0 ? 0 : 1);
   ok(!!born, 'first graft makes a word: ' + born);
   ok(g.vigorous[born] === true, 'the born word arrives vigorous');
   V.plantAt(g, 2, born);
-  ok(g.beds[2] && g.beds[2].stage >= 2, 'a born word is planted already grown');
+  ok(g.beds[2] && g.beds[2].grafted === true && g.beds[2].stage >= 2, 'a born word is planted already a stem');
   V.plantAt(g, 3, 'bark');
-  for (let n = 0; n < 4 && g.beds[3] && g.beds[3].stage < 2; n++) { V.water(g, 3); V.light(g, 3); V.endDay(g); }
+  const grow = bed => { for (let n = 0; n < 5 && g.beds[bed] && g.beds[bed].stage < 2; n++) { g.actions = 9; V.water(g, bed); V.light(g, bed); V.endDay(g); } };
+  grow(2); grow(3);
+  ok(g.beds[2] && g.beds[2].stage >= 2 && g.beds[3] && g.beds[3].stage >= 2, 'born word and fresh word both reach stem stage');
   g.actions = 3;
   const second = V.graft(g, 2, 3);
   ok(!!second, 'a born word takes a second graft: ' + second);
   ok(second !== born, 'the second graft makes a different word');
 }
+
+// 13. The first born word teaches the graft chain, once
+{
+  const g = V.newGame('graft-hint');
+  g.pouch = ['elm', 'silt', 'frost', 'bark'];
+  V.plantAt(g, 0, 'elm'); V.plantAt(g, 1, 'silt');
+  for (let n = 0; n < 4; n++) {
+    for (const bed of [0, 1]) { V.water(g, bed); V.light(g, bed); }
+    V.endDay(g);
+    if (g.beds[0] && g.beds[0].stage >= 2 && g.beds[1] && g.beds[1].stage >= 2) break;
+  }
+  g.actions = 3;
+  const born = V.graft(g, 0, 1);
+  const hint = 'A born word is a stem too';
+  const countHint = () => g.log.filter(l => l.indexOf(hint) > -1).length;
+  ok(!!born && countHint() === 1, 'the first born word gets the hint, once: ' + countHint());
+  V.plantAt(g, 2, born);
+  V.plantAt(g, 3, 'bark');
+  const grow = bed => { for (let n = 0; n < 5 && g.beds[bed] && g.beds[bed].stage < 2; n++) { g.actions = 9; V.water(g, bed); V.light(g, bed); V.endDay(g); } };
+  grow(2); grow(3);
+  g.actions = 3;
+  const second = V.graft(g, 2, 3);
+  ok(!!second && countHint() === 1, 'the hint is not repeated on later grafts: ' + countHint());
+}
+
+console.log('checks run: ' + checks);
+console.log(fails === 0 ? 'MEMORY OK' : 'MEMORY FAILURES: ' + fails);
+console.log(fails === 0 ? 'WEATHER OK' : 'WEATHER FAILURES: ' + fails);
+console.log(fails === 0 ? 'ALL OK' : fails + ' FAILURES');
+process.exit(fails === 0 ? 0 : 1);
