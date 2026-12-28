@@ -358,13 +358,16 @@ header .datos #codigo { white-space: nowrap; }
 #caja-poema.franja-poema { display: flex; gap: 12px; align-items: baseline; padding: 6px 14px 8px;
   border-bottom: 1px solid var(--line); background: #0c120ccc; }
 #caja-poema .franja-titulo { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #86b58a; white-space: nowrap; }
-#caja-poema .poema { display: flex; flex-wrap: wrap; gap: 4px 16px;
-  max-height: 62px; overflow-y: auto; }
+#caja-poema .poema { display: block; max-height: 84px; overflow-y: auto;
+  scrollbar-width: thin; padding-right: 4px; }
 @media (max-width: 420px) { #caja-poema .poema { max-height: 46px; } }
 #caja-poema .poema { font-size: 13px; line-height: 1.6; color: #cfe6cf; }
 #caja-poema .poema .verso { margin-bottom: 2px; }
 #caja-poema .poema .verso-helada { color: var(--amber); }
 #caja-poema .poema .vacio { color: #86b58a; font-style: italic; }
+#caja-poema .linea { display: flex; gap: 8px; align-items: baseline; }
+#caja-poema .tema-verso { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #8fbf8f; min-width: 74px; }
+.cama .tema { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #86b58a; margin-bottom: 2px; }
 #pantalla-final .fila { margin-top: 8px; }
 #pantalla-final #tarjeta-caja { margin-top: 10px; }
 #pantalla-final #tarjeta-caja img { width: 100%; max-width: 300px; display: block; border: 1px solid var(--line); border-radius: 4px; }
@@ -415,7 +418,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       actions <b id="acciones-restantes">●●●</b> <span id="acciones-numero">3/3</span> ·
       tonight: <b id="pronostico"></b> ·
       tomorrow: <b id="manana"></b> ·
-      seed <b id="codigo"></b>
+      <b id="codigo"></b>
     </span>
   </header>
   <div id="cielo" aria-hidden="true"></div>
@@ -803,7 +806,21 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     // at the thaw the poem is read in one box, not two: the strip steps aside
     const franja = document.getElementById('caja-poema');
     if (franja) franja.classList.toggle('escondido', !!g.over);
-    caja.innerHTML = lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div>').join('');
+    // the verse is built by theme, up to 3 words and 16 letters: show the theme
+    // and what is left of the budget, so the next planting can be predicted
+    const wordsOf = l => (l.match(/«[^»]+»/g) || []).map(x => x.slice(1, -1));
+    const themeOfWord = w => {
+      const rec = (g.bloomRecords || []).find(r => r.word === w);
+      return rec && rec.theme ? rec.theme : V.themeOf(w, g);
+    };
+    caja.innerHTML = lines.map(l => {
+      const ws = wordsOf(l);
+      const themes = [...new Set(ws.map(themeOfWord))];
+      const one = ws.length && themes.length === 1 ? themes[0] : null;
+      const plain = one && !/ stood in the frost|child of|never heard before/.test(l);
+      const tag = one ? '<span class="tema-verso">' + one + (plain ? ' · ' + ws.join('').length + '/16' : '') + '</span>' : '';
+      return '<div class="linea">' + tag + '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div></div>';
+    }).join('');
   }
 
   function render(primero) {
@@ -909,7 +926,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         const av = document.createElement('div');
         av.className = 'aviso-helada' + (mordidaNoche > 0 && mordidaNoche >= p.health ? ' mortal' : '');
         if (mordidaNoche > 0) av.textContent = mordidaNoche >= p.health ? 'the frost tonight would take it (−' + mordidaNoche + ')' : 'the frost will bite tonight (−' + mordidaNoche + ')';
-        d.append(pre, w, st, av);
+        const tm = document.createElement('div');
+        tm.className = 'tema';
+        tm.textContent = V.plantTheme(p, g);
+        d.append(pre, tm, w, st, av);
         if (sedNoche) {
           const sv = document.createElement('div');
           sv.className = 'aviso-sed';
@@ -926,7 +946,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         const st = document.createElement('div');
         st.className = 'estado';
         st.textContent = 'safe in the hoard';
-        d.append(w, st);
+        const tm = document.createElement('div');
+        tm.className = 'tema';
+        tm.textContent = V.themeOf(bloomEchoes[i], g);
+        d.append(tm, w, st);
       } else if (witherEchoes[i]) {
         // the bed where the frost won keeps the withered stem this night:
         // the loss stays where the player can see it before the bed frees up
