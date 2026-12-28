@@ -600,6 +600,26 @@ test('the thaw reads the poem aloud, one breath between verses, and stops on com
   expect(await page.evaluate(() => window.__cortes)).toBeGreaterThan(0);
 });
 
+test('a word that cannot bloom can be cut, and its bed comes free', async ({ page }) => {
+  test.setTimeout(60000);
+  await beginWithSeed(page, 'lantern', false, 13); // two nights left: lantern cannot make it
+  const bed = page.locator('#camas .cama').first();
+  await bed.click(); // plant
+  await page.click('[data-modo="podar"]');
+  await expect(page.locator('#guia')).toContainText('cut armed');
+  await bed.click();
+  await expect(bed.locator('.palabra')).toHaveCount(0);
+  await expect(page.locator('#registro')).toContainText('you cut «lantern»');
+  // the free bed takes the next seed the wind brings
+  const seed = page.locator('#bolsa .semilla').first();
+  if (await seed.count()) {
+    await page.click('[data-modo="plantar"]');
+    await seed.click({ force: true });
+    await bed.click();
+    await expect(bed.locator('.palabra')).toHaveCount(1);
+  }
+});
+
 test('the thaw poem rises verse by verse', async ({ page }) => {
   await beginWithSeed(page, 'lantern', false, 12); // day 12: bloom at 14, ending right after
   const bed = page.locator('#camas > .cama').first();

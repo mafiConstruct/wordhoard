@@ -428,6 +428,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
           <button data-modo="luz">give light</button>
           <button data-modo="abrigar">shelter</button>
           <button data-modo="injertar">graft (2)</button>
+          <button data-modo="podar">cut</button>
           <button id="noche">end the night →</button>
         </div>
       </div>
@@ -1094,6 +1095,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     if (modo === 'luz') return !!p && !p.lit && V.plantTheme(p, g) !== 'night'; // light does nothing for night words
     if (modo === 'abrigar') return !!p && !p.sheltered && V.frostDamage(g, p) > 0;
     if (modo === 'injertar') return !!p && p.stage >= 2;
+    if (modo === 'podar') return !!p && muyTarde(p.word); // the ones that will never bloom are the ones worth cutting
     return false;
   }
 
@@ -1142,6 +1144,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       msg = 'light armed — click a glowing word; its lamp covers the whole row tonight. ' + partes.join('; ') + '.';
     } else if (modo === 'luz' && plants.some(p => !p.lit)) {
       msg = 'only night words are unlit, and they shun the light — the lamp would not help them.';
+    } else if (modo === 'podar' && plants.some(p => muyTarde(p.word))) {
+      msg = 'cut armed — this word will not bloom before the thaw; click it to free the bed for one that still can.';
+    } else if (modo === 'podar') {
+      msg = 'cut armed — click a word to take it out; the bed comes free and the poem never quotes it.';
     } else if (modo === 'abrigar' && needsShelter.length) {
       msg = 'shelter armed — click each glowing word; the frost would hurt it tonight.';
     } else if (modo === 'injertar' && injertoSel.length === 2 && g.beds[injertoSel[0]] && g.beds[injertoSel[1]]) {
@@ -1340,6 +1346,8 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         if (!p.sheltered && V.frostDamage(g, p) > 0) { V.shelter(g, i); gastada = true; }
         else notice = 'this word is already safe from tonight\'s frost — no action spent.';
       }
+    } else if (modo === 'podar') {
+      if (p && g.actions > 0) { V.prune(g, i); gastada = true; }
     } else if (modo === 'injertar') {
       if (!p || p.stage < 2) { injertoSel = []; }
       else if (injertoSel.includes(i)) { injertoSel = injertoSel.filter(x => x !== i); }
