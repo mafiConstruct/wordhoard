@@ -1852,7 +1852,7 @@ test('one thaw is greeted in the singular', async ({ page }) => {
   await expect(page.locator('#saludo-estante')).toHaveText('1 thaw kept · best 6');
 });
 
-test('a word that comes back shows in how many thaws, once per thaw', async ({ page }) => {
+test('a word that comes back is counted above the verses, once per thaw', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(() => {
     const mk = (code, lines, value) => ({ code, at: '2026-12-28T1' + value + ':00:00.000Z', local: '28 Dec', title: 'Just enough', metric: 2, value, bloomed: lines.length, grafts: 0, lines });
@@ -1860,28 +1860,102 @@ test('a word that comes back shows in how many thaws, once per thaw', async ({ p
       mk('e1', ['«ember», «salt»', '«ember» stood in the frost and lived.'], 5),
       mk('e2', ['«ember», «dew»'], 6),
       mk('e3', ['«ember», «salt», «ivy»'], 7),
+      mk('e4', ['«moss», «fern»'], 8),
     ]));
   });
   await page.reload();
   const filas = page.locator('#estante .deshielo');
-  await expect(filas).toHaveCount(3);
-  for (let i = 0; i < 3; i++) {
-    await filas.nth(i).click();
-    const poema = page.locator('#estante .poema-leido').nth(i);
-    await expect(poema).toBeVisible();
-    // ember is in all three thaws, and says so in each of them
-    await expect(poema.locator('.vuelve').first()).toHaveText(' · 3 thaws');
-    await expect(poema.locator('.verso', { hasText: 'ember' }).first()).toContainText('«ember» · 3 thaws');
-    await filas.nth(i).click();
-  }
-  // salt is in two thaws, dew and ivy in one: those carry no count
+  await expect(filas).toHaveCount(4);
   await filas.nth(0).click();
   const poema = page.locator('#estante .poema-leido').nth(0);
-  await expect(poema.locator('.verso', { hasText: 'salt' })).toContainText('«salt» · 2 thaws');
-  await expect(poema.locator('.verso', { hasText: 'dew' })).toHaveCount(0);
+  await expect(poema).toBeVisible();
+  // the count sits on its own line above the verses: ember is in all three
+  // thaws, salt in two, and the order follows the poem
+  await expect(poema.locator('.kept-before')).toHaveText('kept before: «ember» · 3 thaws, «salt» · 2 thaws');
+  // the poem itself is untouched: no count inside a verse, so the voice reads
+  // the verse the player wrote and nothing else
+  await expect(poema.locator('.verso').first()).toHaveText('«ember», «salt»');
+  await expect(poema.locator('.verso').nth(1)).toHaveText('«ember» stood in the frost and lived.');
+  await expect(poema.locator('.verso .vuelve')).toHaveCount(0);
+  await expect(poema.locator('.verso')).not.toContainText(['thaws']);
+  // the second thaw counts ember only: dew comes back once and carries nothing
   await filas.nth(1).click();
   const segundo = page.locator('#estante .poema-leido').nth(1);
-  await expect(segundo.locator('.verso', { hasText: 'dew' })).toContainText('«dew»');
-  // the only count in that verse belongs to ember, not to dew
-  await expect(segundo.locator('.verso', { hasText: 'dew' }).locator('.vuelve')).toHaveCount(1);
+  await expect(segundo.locator('.kept-before')).toHaveText('kept before: «ember» · 3 thaws');
+  await expect(segundo.locator('.verso')).toHaveText(['«ember», «dew»']);
+  // a thaw where no word comes back carries no line at all
+  await filas.nth(3).click();
+  const cuarto = page.locator('#estante .poema-leido').nth(3);
+  await expect(cuarto.locator('.verso').first()).toHaveText('«moss», «fern»');
+  await expect(cuarto.locator('.kept-before')).toHaveCount(0);
+});
+
+test('a run in progress offers to continue at the same night, beds and strip', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto('/index.html');
+  await expect(page.locator('#continuar')).toBeHidden(); // nothing saved yet
+  await page.fill('#entrada-siembra', 'resume-1');
+  await page.click('#comenzar');
+  const camas = page.locator('#camas > .cama');
+  // night 1: plant two words and water the first (three actions)
+  await camas.nth(0).click();
+  await camas.nth(1).click();
+  await page.click('button[data-modo="regar"]');
+  await camas.nth(0).click();
+  await page.click('#noche');
+  await expect(page.locator('#dia')).toHaveText('2');
+  // three more nights: keep the row watered and end the night, to night 5
+  for (let n = 2; n <= 4; n++) {
+    await page.click('button[data-modo="regar"]');
+    await camas.nth(1).click();
+    await page.click('#noche');
+  }
+  await expect(page.locator('#dia')).toHaveText('5');
+  await expect(camas).toHaveCount(9); // the dawn blink has settled
+  const retrato = async () => ({
+    dia: await page.locator('#dia').textContent(),
+    acciones: await page.locator('#acciones-restantes').textContent(),
+    camas: await page.$$eval('#camas > .cama', els => els.map(e => e.getAttribute('aria-label'))),
+    franja: await page.locator('#poema-en-curso').innerText(),
+  });
+  const antes = await retrato();
+  expect(antes.franja).toContain('«');
+  // the run is saved, and a reload offers it back on the start screen
+  await page.reload();
+  const seguir = page.locator('#continuar');
+  await expect(seguir).toBeVisible();
+  await expect(seguir).toHaveText('continue · night 5 of 14');
+  await seguir.click();
+  await expect(page.locator('#pantalla-inicio')).toBeHidden();
+  await expect(page.locator('#app')).toBeVisible();
+  const despues = await retrato();
+  expect(despues).toEqual(antes); // same night, same beds, same strip
+  await expect(page.locator('#guia')).toContainText('back where you left it: night 5 of 14');
+});
+
+test('the thaw clears the saved run, and a new seed replaces it', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.fill('#entrada-siembra', 'resume-9');
+  await page.click('#comenzar');
+  await page.locator('#camas > .cama').first().click();
+  await page.click('#noche');
+  await expect(page.locator('#dia')).toHaveText('2');
+  expect(await page.evaluate(() => localStorage.getItem('wordhoard.run'))).not.toBeNull();
+  // walk to the thaw: the save must go on its own
+  for (let n = 0; n < 14; n++) {
+    if (await page.locator('#pantalla-final').isVisible()) break;
+    await page.click('#noche');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('wordhoard.run'))).toBeNull();
+  await page.reload();
+  await expect(page.locator('#continuar')).toBeHidden();
+  // a different seed starts its own run, it does not stack on the old one
+  await page.fill('#entrada-siembra', 'resume-10');
+  await page.click('#comenzar');
+  await page.locator('#camas > .cama').first().click();
+  const guardado = await page.evaluate(() => JSON.parse(localStorage.getItem('wordhoard.run')));
+  expect(guardado.code).toBe('resume-10');
+  expect(guardado.actions).toHaveLength(1); // one plant, nothing carried over
+  expect(guardado.actions[0][0]).toBe('p');
 });
