@@ -415,6 +415,7 @@ header .datos #codigo { white-space: nowrap; }
 #estante .poema-leido, #estante-final .poema-leido { border-left: 2px solid var(--line); margin: 2px 0 6px 10px; padding: 2px 0 2px 10px; font-size: 13px; line-height: 1.6; color: #cfe6cf; }
 #estante .poema-leido .verso, #estante-final .poema-leido .verso { margin-bottom: 2px; }
 #estante .poema-leido .verso-helada, #estante-final .poema-leido .verso-helada { color: var(--amber); }
+#estante .poema-leido .vuelve, #estante-final .poema-leido .vuelve { color: #86b58a; font-size: 11px; }
 #pantalla-inicio .tarjeta { cursor: pointer; }
 #saludo-estante { margin: 10px 0 0; font-size: 12px; letter-spacing: .04em; color: #86b58a; }
 #saludo-estante[hidden] { display: none !important; }
@@ -2072,6 +2073,24 @@ function pintarHistorialSemilla() {
   caja.textContent = h.count + (h.count === 1 ? ' thaw' : ' thaws') + ' from this seed · best ' + h.best;
 }
 
+// a word that comes back is worth seeing: how many thaws on this shelf carry it.
+// Once per thaw, not once per verse. It changes nothing about the value or the
+// ending; it is only a count next to the word.
+function vecesEnEstante(word, entries) {
+  const needle = '«' + word + '»';
+  return entries.filter(e => (e.lines || []).some(l => String(l).indexOf(needle) > -1)).length;
+}
+function versoConVueltas(line, e, entries) {
+  const partes = String(line).split(/(«[^»]+»)/g);
+  return partes.map(parte => {
+    const m = /^«([^»]+)»$/.exec(parte);
+    if (!m) return escapar(parte);
+    const veces = vecesEnEstante(m[1], entries);
+    if (veces < 2) return escapar(parte);
+    return escapar(parte) + '<span class="vuelve"> · ' + veces + (veces === 1 ? ' thaw' : ' thaws') + '</span>';
+  }).join('');
+}
+
 function pintarEstante() {
   const entries = leerEstante();
   const hay = estanteDisponible();
@@ -2105,7 +2124,7 @@ function pintarEstante() {
       clave.className = 'poema-clave';
       clave.textContent = 'seed ' + e.code + ' · ' + e.title + ' · ' + e.bloomed + (e.bloomed === 1 ? ' bloom' : ' blooms') + ' · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + (e.metric === 2 ? '' : ' · kept under the old count');
       const versos = document.createElement('div');
-      versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + escapar(e.themes[l]) + '</span>' : '') + escapar(l) + '</div>').join('');
+      versos.innerHTML = e.lines.map(l => '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + (e.themes && e.themes[l] ? '<span class="tema-verso">' + escapar(e.themes[l]) + '</span>' : '') + versoConVueltas(l, e, entries) + '</div>').join('');
       poem.append(clave, versos);
       b.onclick = () => {
         const open = poem.hidden;
