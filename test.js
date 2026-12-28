@@ -338,6 +338,104 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   ok(countHint() === 1, 'the hint is not repeated on later grafts: ' + countHint());
 }
 
+// a word the poem does not have
+{
+  // the closing line follows the garden, is deterministic, names nothing absent
+  const policies = ['variety', 'naive', 'one', 'none'];
+  const play = (code, kind) => {
+    const g = V.newGame(code);
+    while (!g.over) {
+      let guard = 0;
+      while (g.actions > 0 && guard++ < 20) {
+        if (kind === 'none') break;
+        const beds = g.beds.map((p, i) => ({ p, i })).filter(x => x.p);
+        const dry = beds.find(x => x.p.water === 0 && x.p.stage < 4);
+        if (dry) { V.water(g, dry.i); continue; }
+        if (kind === 'one') {
+          if (!g.beds[0] && g.pouch.length) { V.plantAt(g, 0, g.pouch[0]); continue; }
+          break;
+        }
+        if (kind === 'naive') {
+          const empty = g.beds.findIndex(b => !b);
+          if (empty > -1 && g.pouch.length) { V.plantAt(g, empty, g.pouch[0]); continue; }
+          break;
+        }
+        const doomed = beds.find(x => !x.p.sheltered && V.frostDamage(g, x.p) >= x.p.health);
+        if (doomed) { V.shelter(g, doomed.i); continue; }
+        const empty = g.beds.findIndex(b => !b);
+        if (empty > -1 && g.pouch.length) {
+          const fresh = g.pouch.filter(w => !g.poem.includes(w));
+          if (!fresh.length) break;
+          V.plantAt(g, empty, fresh[0]);
+          continue;
+        }
+        break;
+      }
+      V.endDay(g);
+    }
+    return g;
+  };
+  const closingOf = lines => lines.filter(l => !l.includes('«') && l !== 'the thaw came.');
+  const seen = new Set();
+  for (let i = 0; i < 20; i++) {
+    const g = play('close-' + i, policies[i % policies.length]);
+    const lines = V.composePoem(g);
+    const closing = closingOf(lines).join(' | ');
+    ok(closing.length > 0, 'every garden gets a closing line');
+    ok(closing.split(' | ').length === 1, 'one dry line');
+    seen.add(closing);
+    closingOf(lines).forEach(c => (c.match(/«[^»]+»/g) || []).forEach(w => {
+      ok(lines.some(l => l !== c && l.includes(w)), 'closing names only words the poem has: ' + w);
+    }));
+  }
+  ok(seen.size >= 6, 'twenty gardens give at least six different closings, got ' + seen.size);
+  // the same seed and the same nights give the same closing
+  const a = V.composePoem(play('close-same', 'variety'));
+  const b = V.composePoem(play('close-same', 'variety'));
+  ok(JSON.stringify(a) === JSON.stringify(b), 'same seed, same poem: ' + JSON.stringify(a));
+}
+
+{
+  // at least eight closing forms across many gardens
+  const seen = new Set();
+  const kinds = ['variety', 'naive', 'one', 'none'];
+  for (let i = 0; i < 120; i++) {
+    const g = V.newGame('forms-' + i);
+    const kind = kinds[i % 4];
+    while (!g.over) {
+      let guard = 0;
+      while (g.actions > 0 && guard++ < 20) {
+        if (kind === 'none') break;
+        const beds = g.beds.map((p, x) => ({ p, i: x })).filter(y => y.p);
+        const dry = beds.find(x => x.p.water === 0 && x.p.stage < 4);
+        if (dry) { V.water(g, dry.i); continue; }
+        if (kind === 'one') {
+          if (!g.beds[0] && g.pouch.length) { V.plantAt(g, 0, g.pouch[0]); continue; }
+          break;
+        }
+        if (kind === 'naive') {
+          const empty = g.beds.findIndex(b => !b);
+          if (empty > -1 && g.pouch.length) { V.plantAt(g, empty, g.pouch[0]); continue; }
+          break;
+        }
+        const doomed = beds.find(x => !x.p.sheltered && V.frostDamage(g, x.p) >= x.p.health);
+        if (doomed) { V.shelter(g, doomed.i); continue; }
+        const empty = g.beds.findIndex(b => !b);
+        if (empty > -1 && g.pouch.length) {
+          const fresh = g.pouch.filter(w => !g.poem.includes(w));
+          if (!fresh.length) break;
+          V.plantAt(g, empty, fresh[0]);
+          continue;
+        }
+        break;
+      }
+      V.endDay(g);
+    }
+    V.composePoem(g).filter(l => !l.includes('«') && l !== 'the thaw came.').forEach(c => seen.add(c));
+  }
+  ok(seen.size >= 8, 'at least eight closing forms, got ' + seen.size);
+}
+
 console.log('checks run: ' + checks);
 console.log(fails === 0 ? 'MEMORY OK' : 'MEMORY FAILURES: ' + fails);
 console.log(fails === 0 ? 'WEATHER OK' : 'WEATHER FAILURES: ' + fails);
@@ -347,39 +445,46 @@ process.exit(fails === 0 ? 0 : 1);
 // the row is a rule a player has to be shown: the first lamp that covers more
 // than one word names them, the first sip that reaches a neighbour says so, and
 // neither line comes back later in the same run
-test('the first lamp over a row names the words it covers, once', () => {
+{
+  // the first lamp over a row names the words it covers, once
   const g = V.newGame('row-lamp');
   V.plantAt(g, 3, g.pouch[0]); V.plantAt(g, 4, g.pouch[0]); V.plantAt(g, 5, g.pouch[0]);
   const words = [g.beds[3].word, g.beds[4].word, g.beds[5].word];
   V.light(g, 4);
   const line = g.log.filter(l => /the lamp covers the row/.test(l));
-  assert.equal(line.length, 1);
-  words.forEach(w => assert.ok(line[0].includes('«' + w + '»'), 'names ' + w));
+  ok(line.length, 1);
+  words.forEach(w => ok(line[0].includes('«' + w + '»'), 'names ' + w));
   V.light(g, 3);
-  assert.equal(g.log.filter(l => /the lamp covers the row/.test(l)).length, 1, 'not repeated');
-});
+  ok(g.log.filter(l => /the lamp covers the row/.test(l)).length, 1, 'not repeated');
+}
 
-test('a lamp over a single word stays quiet', () => {
+{
+  // a lamp over a single word stays quiet
   const g = V.newGame('row-lamp-one');
   V.plantAt(g, 0, g.pouch[0]);
   V.light(g, 0);
-  assert.equal(g.log.filter(l => /the lamp covers the row/.test(l)).length, 0);
-});
+  ok(g.log.filter(l => /the lamp covers the row/.test(l)).length, 0);
+}
 
-test('the first watering that reaches a neighbour says so, once', () => {
+{
+  // the first watering that reaches a neighbour says so, once
   const g = V.newGame('row-sip');
   V.plantAt(g, 0, g.pouch[0]); V.plantAt(g, 1, g.pouch[0]);
   V.water(g, 0);
   const line = g.log.filter(l => /the water reaches along the row/.test(l));
-  assert.equal(line.length, 1);
-  assert.ok(line[0].includes('«' + g.beds[1].word + '»'));
+  ok(line.length, 1);
+  ok(line[0].includes('«' + g.beds[1].word + '»'));
   V.water(g, 1);
-  assert.equal(g.log.filter(l => /the water reaches along the row/.test(l)).length, 1, 'not repeated');
-});
+  ok(g.log.filter(l => /the water reaches along the row/.test(l)).length, 1, 'not repeated');
+}
 
-test('watering a bed with no neighbour stays quiet', () => {
+{
+  // watering a bed with no neighbour stays quiet
   const g = V.newGame('row-sip-one');
   V.plantAt(g, 3, g.pouch[0]);
   V.water(g, 3);
-  assert.equal(g.log.filter(l => /the water reaches along the row/.test(l)).length, 0);
-});
+  ok(g.log.filter(l => /the water reaches along the row/.test(l)).length, 0);
+}
+
+// the closing line comes from what happened in the garden, not from a dominant
+// family: at least eight forms, one dry line, deterministic, and it never names

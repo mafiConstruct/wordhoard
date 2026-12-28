@@ -326,13 +326,51 @@
     return Object.keys(c).sort((a, b) => c[b] - c[a])[0];
   }
 
-  const CLOSERS = {
-    light: 'and winter learned to say sun.',
-    water: 'and winter learned to say river.',
-    earth: 'and winter learned to say bread.',
-    stone: 'and winter learned nothing, but it stayed.',
-    none: 'the thaw came. there was nothing to say.',
-  };
+  // the closing line comes from what happened in this garden, not from which
+  // family happened to dominate: how many frosts, what was lost, what was born,
+  // whether anything was planted at all. Same seed and same nights, same line.
+  function cierre(state) {
+    const nights = Math.max(0, Math.min(state.day - 1, DAYS));
+    const frosts = state.sky.slice(0, nights).filter(f => f > 0).length;
+    const bloomed = new Set(state.poem).size;
+    const keptOut = [...new Set(state.lost)].filter(w => !state.poem.includes(w));
+    const lost = keptOut.length;
+    const born = new Set(state.bloomRecords.filter(r => r.grafted).map(r => r.word)).size;
+    const planted = bloomed + lost;
+    const pick = list => list[hashStr(String(state.code) + ':close') % list.length];
+    if (!planted) {
+      return frosts
+        ? pick(['nothing was planted, and the frost had nothing to take.', 'an empty garden, and a winter that came anyway.'])
+        : pick(['nothing was planted, so the garden stayed as it was.', 'the beds were never touched, and the thaw found them bare.']);
+    }
+    if (!bloomed) {
+      return frosts
+        ? pick(['the frost took everything that was planted.', 'nothing was left standing when the thaw came.'])
+        : pick(['the garden kept nothing, and no frost can be blamed.', 'everything planted was let go before the thaw.']);
+    }
+    if (!lost && !born) {
+      return pick(['nothing was lost this time, and nothing was born.', 'every word planted here made it, as itself.']);
+    }
+    if (!lost && born) {
+      return pick(['nothing was lost, and one word here was born.', 'the garden lost nothing and grew a word of its own.']);
+    }
+    if (born && lost) {
+      return pick([
+        'one word here was born, and ' + (lost === 1 ? 'one went' : lost + ' went') + ' to the frost.',
+        'the frost took ' + lost + ', and two other words made a third.',
+      ]);
+    }
+    if (frosts >= 4) {
+      return pick(['the frost came ' + frosts + ' nights; this is what answered.', 'a hard winter: ' + frosts + ' frosts, and these words.']);
+    }
+    if (bloomed === 1) {
+      return pick(['one word held on, and it is the whole poem.', 'a single word came through, and it is enough to say.']);
+    }
+    if (bloomed >= 6) {
+      return pick(['the garden kept more than it lost.', 'more words came through than the frost took.']);
+    }
+    return pick(['the thaw came, and this is what the garden had.', 'winter kept its share, and these words stayed.']);
+  }
 
   function winterKeeps(kept) {
     if (kept.length === 1) return 'winter keeps «' + kept[0] + '».';
@@ -345,7 +383,7 @@
     // winter can only keep what never bloomed
     const lostNames = [...new Set(state.lost)].filter(w => !state.poem.includes(w));
     if (!state.poem.length) {
-      const bleak = ['the thaw came.', 'there was nothing to say.'];
+      const bleak = ['the thaw came.', cierre(state)];
       if (lostNames.length) bleak.push(winterKeeps(lostNames));
       return bleak;
     }
@@ -399,7 +437,7 @@
     if (hero) lines.push('«' + hero + '» stood in the frost and lived.');
     if (bornChild) lines.push('«' + bornChild + '», child of «' + bornRecord.parents[0] + '» and «' + bornRecord.parents[1] + '».');
     else if (words.some(w => bloomedBorn(w))) lines.push('one of these words was never heard before.');
-    lines.push(CLOSERS[dominantFamily(state.poem)]);
+    lines.push(cierre(state));
     if (lostNames.length) lines.push(winterKeeps(lostNames));
     return lines;
   }

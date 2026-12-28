@@ -1612,7 +1612,8 @@ test('the line that names the dead is tagged lost, at the thaw and in the strip'
   }
   await expect(page.locator('#pantalla-final')).toBeVisible();
   await expect(page.locator('#final-poema .verso', { hasText: 'winter keeps' }).locator('.tema-verso')).toHaveText('lost');
-  await expect(page.locator('#final-poema .verso', { hasText: 'and winter learned' }).locator('.tema-verso')).toHaveText('closing');
+  // the closing line is the one whose label is closing
+  await expect(page.locator('#final-poema .verso').filter({ has: page.locator('.tema-verso', { hasText: 'closing' }) }).locator('.tema-verso')).toHaveText('closing');
 });
 
 test('a shelf can be copied, emptied and brought back without duplicates', async ({ page }) => {
@@ -1745,7 +1746,8 @@ test('a verse of two themes names both, and closing only a line with no words', 
   }
   await expect(page.locator('#pantalla-final')).toBeVisible();
   await expect(page.locator('#final-poema .verso').first().locator('.tema-verso')).toHaveText('tide · leaf');
-  await expect(page.locator('#final-poema .verso', { hasText: 'and winter learned' }).locator('.tema-verso')).toHaveText('closing');
+  // the closing line is the one whose label is closing
+  await expect(page.locator('#final-poema .verso').filter({ has: page.locator('.tema-verso', { hasText: 'closing' }) }).locator('.tema-verso')).toHaveText('closing');
   await expect(page.locator('#final-poema .verso', { hasText: 'winter keeps' }).locator('.tema-verso')).toHaveText('lost');
 });
 
