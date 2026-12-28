@@ -595,10 +595,13 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       <button id="repetir-siembra">replay this seed</button>
       <button id="mas-final" aria-expanded="false" aria-controls="fila-mas">more</button>
     </div>
-    <div class="fila escondido" id="fila-mas">
+    <div class="escondido" id="fila-mas">
+      <div class="stats" id="final-detalle"></div>
+      <div class="fila">
       <button id="otra-siembra">another seed</button>
       <button id="copiar-poema">copy the poem</button>
       <button id="tarjeta-cosecha">share card</button>
+      </div>
     </div>
     <div id="tarjeta-caja" class="escondido">
       <img id="tarjeta-img" alt="the thaw card: this run as one image">
@@ -2403,10 +2406,20 @@ function mostrarFinal() {
     }
     const stats = $('final-stats');
     const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const guardadas = e.value - e.born;
     stats.textContent =
-      'you survived ' + plural(e.days, 'night', 'nights') + ' · ' + keptLabel(e) + ' · ' +
-      plural(e.lost, 'lost', 'lost') + ' · ' + plural(e.grafts, 'graft', 'grafts') + ' · diversity ' + e.diversity + '/4' +
-      ' · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted double)' : ' grafted words, counted double)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : '');
+      guardadas + ' ' + (guardadas === 1 ? 'word' : 'words') + ' kept' +
+      ' · hoard value ' + e.value + (e.value < 8 ? ' · the hoard sings at 8' : '');
+    // the run's ledger lives behind more: seven numbers under a poem read as a
+    // spreadsheet, and none of them is lost, only put one click away
+    const detalle = $('final-detalle');
+    if (detalle) {
+      detalle.textContent =
+        'you survived ' + plural(e.days, 'night', 'nights') + ' · ' +
+        plural(e.bloomed, 'bloom', 'blooms') + ' · ' + plural(e.lost, 'lost', 'lost') + ' · ' +
+        plural(e.grafts, 'graft', 'grafts') + ' · diversity ' + e.diversity + '/4' +
+        (e.born ? ' · hoard value counts a grafted word twice: ' + plural(e.born, 'grafted word', 'grafted words') : '');
+    }
     // a player who never lit a row may not know a lamp covers three beds: say it
     // once, after the numbers, and never as a reproach
     if (!g.taughtLamp) {
