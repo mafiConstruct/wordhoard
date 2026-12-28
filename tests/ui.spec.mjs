@@ -2092,3 +2092,38 @@ test('the action buttons do not move: night 1, night 10 and a four-line hint', a
   expect(await page.locator('#dia').textContent()).not.toBe('1');
   expect(await rects()).toEqual(primero);
 });
+
+test('the poem strip keeps its tallest height, so nothing below it moves', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 820 });
+  const rects = async () => {
+    const o = {};
+    for (const m of ['plantar', 'regar', 'luz', 'abrigar', 'injertar', 'podar']) o[m] = await page.locator('#acciones button[data-modo="' + m + '"]').boundingBox();
+    o.noche = await page.locator('#noche').boundingBox();
+    o.franja = await page.locator('#caja-poema').boundingBox();
+    return o;
+  };
+  await page.goto('/index.html');
+  await page.click('#comenzar');
+  const vacio = await rects();
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const state = original(code || 'strip-fixture');
+      state.poem = ['ember', 'ivy', 'owl', 'elm'];
+      state.bloomed = 4;
+      state.bloomRecords = state.poem.map(word => ({ word, grafted: false }));
+      return state;
+    };
+  });
+  await page.click('#comenzar');
+  expect(await page.locator('#poema-en-curso .verso').count()).toBeGreaterThanOrEqual(2);
+  const lleno = await rects();
+  expect(lleno).toEqual(vacio); // the same buttons in the same place, poem or not
+  const caja = await page.evaluate(() => {
+    const el = document.querySelector('#poema-en-curso');
+    return { alto: el.clientHeight, contenido: el.scrollHeight, overflow: getComputedStyle(el).overflowY };
+  });
+  expect(caja.overflow).toBe('auto'); // a longer poem scrolls instead of pushing
+  await expect(page.locator('#poema-en-curso')).toContainText('«ember»');
+});

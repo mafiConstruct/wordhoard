@@ -360,9 +360,11 @@ header .datos #codigo { white-space: nowrap; }
 #caja-poema.franja-poema { display: flex; gap: 12px; align-items: baseline; padding: 6px 14px 8px;
   border-bottom: 1px solid var(--line); background: #0c120ccc; }
 #caja-poema .franja-titulo { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #86b58a; white-space: nowrap; }
-#caja-poema .poema { display: block; max-height: 84px; overflow-y: auto;
-  scrollbar-width: thin; padding-right: 4px; }
-@media (max-width: 420px) { #caja-poema .poema { max-height: 46px; } }
+/* the strip keeps its tallest height from the first night: the poem grows
+   inside it and scrolls when it needs more, so nothing below it ever moves */
+#caja-poema .poema { display: block; height: 84px; overflow-y: auto;
+  scrollbar-width: thin; padding-right: 4px; box-sizing: border-box; }
+@media (max-width: 420px) { #caja-poema .poema { height: 46px; } }
 #caja-poema .poema { font-size: 13px; line-height: 1.6; color: #cfe6cf; }
 #caja-poema .poema .verso { margin-bottom: 2px; }
 #caja-poema .poema .verso-helada { color: var(--amber); }
