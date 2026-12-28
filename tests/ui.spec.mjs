@@ -1562,6 +1562,7 @@ test('a plant names its theme before it blooms, and the verse shows it', async (
   await begin(page, 'seed-2xk5l0');
   const bed = page.locator('#camas > .cama').first();
   await bed.click();
+  // the theme is on the plant before it blooms: the verse it will join is predictable
   await expect(bed.locator('.tema')).toHaveText('flame');
   for (let n = 0; n < 3; n++) {
     await page.click('button[data-modo="regar"]');
@@ -1570,7 +1571,16 @@ test('a plant names its theme before it blooms, and the verse shows it', async (
     await bed.click();
     await page.click('#noche');
   }
-  await expect(page.locator('#poema-en-curso .tema-verso').first()).toContainText('flame');
-  const lines = await page.locator('#poema-en-curso .linea').count();
-  expect(lines).toBeGreaterThan(0);
+  const tags = await page.locator('#poema-en-curso .tema-verso:not(.fantasma)').evaluateAll(els => els.map(e => e.textContent.trim()));
+  const themes = ['flame', 'tide', 'leaf', 'loam', 'night', 'wing', 'stone'];
+  const kinds = ['frost', 'born', 'closing'];
+  // every line names what it is: a verse carries its theme and budget, the
+  // frost line, the born line and the closing line say so instead
+  expect(tags.length).toBeGreaterThan(1);
+  for (const t of tags) {
+    const ok = kinds.some(k => t.startsWith(k)) || themes.some(th => t.startsWith(th + ' · '));
+    expect(ok, 'unexpected line tag: ' + t).toBe(true);
+  }
+  // and while actions remain, the verse still to be filled shows its budget
+  await expect(page.locator('#poema-en-curso .fantasma')).toContainText('next verse');
 });

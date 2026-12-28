@@ -366,6 +366,7 @@ header .datos #codigo { white-space: nowrap; }
 #caja-poema .poema .verso-helada { color: var(--amber); }
 #caja-poema .poema .vacio { color: #86b58a; font-style: italic; }
 #caja-poema .linea { display: flex; gap: 8px; align-items: baseline; }
+#caja-poema .tema-verso.fantasma { opacity: .55; font-style: italic; }
 #caja-poema .tema-verso { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #8fbf8f; min-width: 74px; }
 .cama .tema { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #86b58a; margin-bottom: 2px; }
 #pantalla-final .fila { margin-top: 8px; }
@@ -813,14 +814,28 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       const rec = (g.bloomRecords || []).find(r => r.word === w);
       return rec && rec.theme ? rec.theme : V.themeOf(w, g);
     };
-    caja.innerHTML = lines.map(l => {
+    const special = l => / stood in the frost/.test(l) ? 'frost'
+      : /child of|never heard before/.test(l) ? 'born'
+      : 'closing';
+    let lastBudget = 0;
+    const html = lines.map(l => {
       const ws = wordsOf(l);
       const themes = [...new Set(ws.map(themeOfWord))];
       const one = ws.length && themes.length === 1 ? themes[0] : null;
-      const plain = one && !/ stood in the frost|child of|never heard before/.test(l);
-      const tag = one ? '<span class="tema-verso">' + one + (plain ? ' · ' + ws.join('').length + '/16' : '') + '</span>' : '';
+      const plain = !!(one && !/ stood in the frost|child of|never heard before/.test(l));
+      const letters = ws.join('').length;
+      if (plain) lastBudget = letters;
+      // only a verse line carries a theme; the frost line, the born line and the
+      // closing line name themselves instead of borrowing a theme
+      const tag = plain ? '<span class="tema-verso">' + one + ' · ' + letters + '/16</span>'
+        : '<span class="tema-verso">' + special(l) + '</span>';
       return '<div class="linea">' + tag + '<div class="verso' + (/ stood in the frost/.test(l) ? ' verso-helada' : '') + '">' + l + '</div></div>';
     }).join('');
+    // while there are actions left, the verse still to be filled shows its budget
+    const fantasma = (!g.over && g.actions > 0)
+      ? '<div class="linea"><span class="tema-verso fantasma">next verse · ' + (lastBudget < 16 ? lastBudget : 0) + '/16</span></div>'
+      : '';
+    caja.innerHTML = html + fantasma;
   }
 
   function render(primero) {
@@ -1447,14 +1462,15 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     else seguirGuia();
   }
 
-  // the active mode follows the guide: when it says "press water", water is armed
-  function seguirGuia() {
+  // the guide points at the next tool: it lights the button, and only arms it
+  // when a night starts. After an action the player keeps the mode they chose,
+  // so a tap never spends the action on something else.
+  function seguirGuia(armar) {
     if (g.over || g.actions <= 0) return;
     const m = /press (plant|water|shelter),/.exec($('guia').textContent);
     const to = m && ({ plant: 'plantar', water: 'regar', shelter: 'abrigar' })[m[1]];
-    if (!to || to === modo) return;
-    modo = to; injertoSel = [];
-    render();
+    if (!to) return;
+    if (armar && to !== modo) { modo = to; injertoSel = []; render(); }
     const btn = document.querySelector('#acciones button[data-modo="' + to + '"]');
     if (btn) { btn.classList.add('modo-auto'); btn.addEventListener('animationend', () => btn.classList.remove('modo-auto'), { once: true }); }
   }
@@ -1510,7 +1526,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       if (w && !g.beds[i] && g.log.slice(logMark).some(l => l.includes('«' + w + '»') && l.includes('went dark'))) witherEchoes[i] = w;
     });
     modo = 'plantar'; injertoSel = []; render();
-    seguirGuia();
+    seguirGuia(true);
     explicarOscuro();
     marcarPasoNoche();
     // a bloom is the night's payoff: a golden ring bursts where the flower
