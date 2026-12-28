@@ -353,6 +353,10 @@ header .datos b { color: var(--bright); }
 #pantalla-final #final-jardin { margin: 0 0 10px; gap: 6px 12px; }
 #pantalla-final #final-jardin .final-flor svg, #pantalla-final #final-jardin .final-marchita svg { width: 30px; height: 40px; }
 #pantalla-final .stats { font-size: 12px; line-height: 1.55; margin-bottom: 8px; color: #9cc8a0; }
+#caja-poema.franja-poema { display: flex; gap: 12px; align-items: baseline; padding: 6px 14px 8px;
+  border-bottom: 1px solid var(--line); background: #0c120ccc; }
+#caja-poema .franja-titulo { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #86b58a; white-space: nowrap; }
+#caja-poema .poema { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 #caja-poema .poema { font-size: 13px; line-height: 1.6; color: #cfe6cf; }
 #caja-poema .poema .verso { margin-bottom: 2px; }
 #caja-poema .poema .verso-helada { color: var(--amber); }
@@ -411,6 +415,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     </span>
   </header>
   <div id="cielo" aria-hidden="true"></div>
+  <div class="franja-poema" id="caja-poema">
+    <span class="franja-titulo">the poem so far</span>
+    <div class="poema" id="poema-en-curso"></div>
+  </div>
   <main>
     <div id="camas"></div>
     <div id="lateral">
@@ -436,10 +444,6 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
           <button id="noche">end the night →</button>
           <button id="deshacer" class="escondido" aria-pressed="false">undo</button>
         </div>
-      </div>
-      <div class="caja" id="caja-poema">
-        <h3>the poem so far</h3>
-        <div class="poema" id="poema-en-curso"></div>
       </div>
       <div class="caja" id="caja-registro">
         <h3>log</h3>
