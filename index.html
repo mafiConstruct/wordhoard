@@ -382,6 +382,9 @@ header .datos #codigo { white-space: nowrap; }
 #estante .estante-lista, #estante-final .estante-lista { display: flex; flex-direction: column; gap: 4px; max-height: 190px;
   overflow-y: auto; scrollbar-width: thin; padding-bottom: 6px; }
 #estante .estante-lista > *, #estante-final .estante-lista > * { flex: 0 0 auto; }
+#estante .estante-lista.cortada, #estante-final .estante-lista.cortada {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%); }
 #estante .estante-vaciar, #estante-final .estante-vaciar { display: block; margin-top: 14px; position: relative; z-index: 1; }
 #estante .deshielo, #estante-final .deshielo { display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left;
   background: rgba(168,230,163,.06); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
@@ -833,7 +836,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const hist = document.getElementById('franja-historial');
     if (hist && g) {
       const h = historialDe(g.code);
-      hist.textContent = h ? ' · best ' + h.best : '';
+      hist.textContent = h ? ' · your best here: ' + h.best : '';
     }
     const caja = $('poema-en-curso');
     if (!caja || !g) return;
@@ -1971,6 +1974,7 @@ function pintarEstante() {
       };
       lista.append(b, poem);
     });
+    lista.classList.toggle('cortada', lista.scrollHeight > lista.clientHeight + 1);
     const vaciar = caja.querySelector('.estante-vaciar');
     if (vaciar) { vaciar.hidden = entries.length === 0; vaciar.onclick = vaciarEstante; }
   });
