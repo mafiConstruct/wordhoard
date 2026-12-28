@@ -343,3 +343,43 @@ console.log(fails === 0 ? 'MEMORY OK' : 'MEMORY FAILURES: ' + fails);
 console.log(fails === 0 ? 'WEATHER OK' : 'WEATHER FAILURES: ' + fails);
 console.log(fails === 0 ? 'ALL OK' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);
+
+// the row is a rule a player has to be shown: the first lamp that covers more
+// than one word names them, the first sip that reaches a neighbour says so, and
+// neither line comes back later in the same run
+test('the first lamp over a row names the words it covers, once', () => {
+  const g = V.newGame('row-lamp');
+  V.plantAt(g, 3, g.pouch[0]); V.plantAt(g, 4, g.pouch[0]); V.plantAt(g, 5, g.pouch[0]);
+  const words = [g.beds[3].word, g.beds[4].word, g.beds[5].word];
+  V.light(g, 4);
+  const line = g.log.filter(l => /the lamp covers the row/.test(l));
+  assert.equal(line.length, 1);
+  words.forEach(w => assert.ok(line[0].includes('«' + w + '»'), 'names ' + w));
+  V.light(g, 3);
+  assert.equal(g.log.filter(l => /the lamp covers the row/.test(l)).length, 1, 'not repeated');
+});
+
+test('a lamp over a single word stays quiet', () => {
+  const g = V.newGame('row-lamp-one');
+  V.plantAt(g, 0, g.pouch[0]);
+  V.light(g, 0);
+  assert.equal(g.log.filter(l => /the lamp covers the row/.test(l)).length, 0);
+});
+
+test('the first watering that reaches a neighbour says so, once', () => {
+  const g = V.newGame('row-sip');
+  V.plantAt(g, 0, g.pouch[0]); V.plantAt(g, 1, g.pouch[0]);
+  V.water(g, 0);
+  const line = g.log.filter(l => /the water reaches along the row/.test(l));
+  assert.equal(line.length, 1);
+  assert.ok(line[0].includes('«' + g.beds[1].word + '»'));
+  V.water(g, 1);
+  assert.equal(g.log.filter(l => /the water reaches along the row/.test(l)).length, 1, 'not repeated');
+});
+
+test('watering a bed with no neighbour stays quiet', () => {
+  const g = V.newGame('row-sip-one');
+  V.plantAt(g, 3, g.pouch[0]);
+  V.water(g, 3);
+  assert.equal(g.log.filter(l => /the water reaches along the row/.test(l)).length, 0);
+});

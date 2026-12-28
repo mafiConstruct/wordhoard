@@ -1134,7 +1134,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     if (g.poem.length) {
       const kept = [...new Set(g.poem)];
       const tesoroEl = $('tesoro');
-      const hoardValue = g.bloomRecords.reduce((sum, record) => sum + (record.grafted ? 3 : 1), 0);
+      // the hoard counts words, not copies, and a born word is worth double once:
+      // the same rule the ending uses, so the panel never disagrees with it
+      const bornHere = new Set(g.bloomRecords.filter(r => r.grafted).map(r => r.word));
+      const hoardValue = kept.length + kept.filter(w => bornHere.has(w)).length;
       cajaTesoro.querySelector('h3').textContent = 'the hoard · value ' + hoardValue;
       tesoroEl.innerHTML = '';
       kept.forEach(w => {
@@ -1144,7 +1147,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         const word = document.createElement('b');
         const records = g.bloomRecords.filter(x => x.word === w);
         const blooms = records.length;
-        const contribution = records.reduce((sum, record) => sum + (record.grafted ? 3 : 1), 0);
+        const contribution = 1 + (records.some(record => record.grafted) ? 1 : 0);
         word.textContent = '«' + w + '»';
         const value = document.createElement('small');
         value.style.cssText = 'color:#86b58a;font-size:11px;font-style:normal';
@@ -1681,7 +1684,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const lines = [e.title];
     if (e.subtitle) lines.push(e.subtitle);
     lines.push('', ...e.lines, '',
-      'you survived ' + e.days + ' nights · ' + e.bloomed + (e.bloomed === 1 ? ' word bloomed · ' : ' words bloomed · ') +
+      'you survived ' + e.days + ' nights · ' + keptLabel(e) + ' · ' +
       e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted double)' : ' grafted words, counted double)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : ''),
       'seed: ' + e.code + ' — WORDHOARD');
     const text = lines.join('\n');
@@ -1759,7 +1762,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const all = kept.map(w => ({ w, dead: false })).concat(lost.map(w => ({ w, dead: true })));
     const rows = Math.max(1, Math.ceil(all.length / 8));
     const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
-    const statsText = plural(e.days, 'night', 'nights') + ' \u00b7 ' + plural(e.bloomed, 'word bloomed', 'words bloomed') + ' \u00b7 ' +
+    const statsText = plural(e.days, 'night', 'nights') + ' \u00b7 ' + keptLabel(e) + ' \u00b7 ' +
       plural(e.lost, 'lost', 'lost') + ' \u00b7 ' + plural(e.grafts, 'graft', 'grafts') + ' \u00b7 diversity ' + e.diversity + '/4 \u00b7 hoard value ' + e.value + (e.value < 8 ? ' \u00b7 the hoard sings at 8' : '');
 
     let tFont = 66;
@@ -1981,6 +1984,13 @@ function pintarEstante() {
   });
 }
 
+// the hoard counts words, not flowers: say how many words were kept out of how
+// many blooms, so four blooms of two words never reads as four words
+function keptLabel(e) {
+  const kept = e.value - e.born;
+  return kept + ' ' + (kept === 1 ? 'word' : 'words') + ' kept from ' + e.bloomed + ' ' + (e.bloomed === 1 ? 'bloom' : 'blooms');
+}
+
 function mostrarFinal() {
     const e = g.ending;
     $('final-titulo').textContent = e.title;
@@ -2027,7 +2037,7 @@ function mostrarFinal() {
     const stats = $('final-stats');
     const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
     stats.textContent =
-      'you survived ' + plural(e.days, 'night', 'nights') + ' · ' + plural(e.bloomed, 'word bloomed', 'words bloomed') + ' · ' +
+      'you survived ' + plural(e.days, 'night', 'nights') + ' · ' + keptLabel(e) + ' · ' +
       plural(e.lost, 'lost', 'lost') + ' · ' + plural(e.grafts, 'graft', 'grafts') + ' · diversity ' + e.diversity + '/4' +
       ' · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted double)' : ' grafted words, counted double)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : '');
     stats.append(document.createElement('br'), document.createTextNode('seed: ' + e.code));

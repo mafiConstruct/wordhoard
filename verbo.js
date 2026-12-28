@@ -127,6 +127,8 @@
 
   function say(state, msg) { state.log.push('Night ' + state.day + ' — ' + msg); }
 
+  function names(list) { return list.map(w => '«' + w + '»').join(', '); }
+
   function stageCost(t) { return Math.min(3, Math.max(1, t.growth - 2)); }
 
   function plantAt(state, bed, word) {
@@ -153,12 +155,33 @@
       }
     }
     state.actions--;
+    // the first sip that reaches a neighbour says so, once per run: the row is a
+    // rule a player has to be shown, not guessed
+    if (!state.taughtSip) {
+      const sipped = [];
+      for (const n of [bed - 1, bed + 1]) {
+        if (n >= 0 && n < BEDS && Math.floor(n / 3) === row && state.beds[n]) sipped.push(state.beds[n].word);
+      }
+      if (sipped.length) {
+        state.taughtSip = true;
+        say(state, 'the water reaches along the row: ' + names(sipped) + '.');
+      }
+    }
   }
   function light(state, bed) {
     // the lamp covers the whole row, like watering
     const row = Math.floor(bed / 3);
     for (let n = row * 3; n < row * 3 + 3; n++) if (state.beds[n]) state.beds[n].lit = true;
     state.actions--;
+    // and the first time it covers more than one word, it names them
+    if (!state.taughtLamp) {
+      const covered = [];
+      for (let n = row * 3; n < row * 3 + 3; n++) if (state.beds[n]) covered.push(state.beds[n].word);
+      if (covered.length > 1) {
+        state.taughtLamp = true;
+        say(state, 'the lamp covers the row: ' + names(covered) + '.');
+      }
+    }
   }
   function shelter(state, bed) { state.beds[bed].sheltered = true; state.actions--; }
   function graft(state, bedA, bedB) {
