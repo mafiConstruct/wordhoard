@@ -359,6 +359,11 @@ header .datos #codigo { white-space: nowrap; }
 @media (max-width: 620px) { #pantalla-final #lamina-deshielo svg { height: 84px; } }
 #pantalla-final .nombre-invierno { font-size: 15px; font-style: italic; color: var(--bright); margin: 2px 0 6px; letter-spacing: .02em; }
 #pantalla-final .nombre-invierno[hidden] { display: none !important; }
+#pantalla-final .nombre-etiqueta { display: block; font-size: 11px; letter-spacing: .08em; color: #86b58a; margin: 0 0 2px; }
+#pantalla-final .nombre-campo { width: 100%; max-width: 320px; font-family: inherit; font-size: 14px; padding: 5px 8px;
+  background: #0d1a12; color: var(--bright); border: 1px solid var(--line); border-radius: 3px; margin: 0 0 8px; }
+#pantalla-final .nombre-campo:focus-visible { outline: 2px solid #86b58a; outline-offset: 1px; }
+#pantalla-final .nombre-etiqueta[hidden], #pantalla-final .nombre-campo[hidden] { display: none !important; }
 #pantalla-final .poema { font-size: 16px; line-height: 1.65; margin: 4px 0 10px; }
 #pantalla-final #final-jardin { margin: 0 0 10px; gap: 6px 12px; }
 #pantalla-final #final-jardin .final-flor svg, #pantalla-final #final-jardin .final-marchita svg { width: 30px; height: 40px; }
@@ -436,7 +441,8 @@ header .datos #codigo { white-space: nowrap; }
    stops reserving 88px it cannot afford. The entry grows taller, nothing is cut. */
 #estante .deshielo, #estante-final .deshielo { flex-wrap: wrap; }
 #estante .deshielo .fecha, #estante-final .deshielo .fecha { min-width: auto; }
-#estante .deshielo .nombre, #estante-final .deshielo .nombre { color: #cfe6cf; font-style: italic; }
+#estante .deshielo .nombre, #estante-final .deshielo .nombre { color: #cfe6cf; font-style: italic;
+  min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 #estante .deshielo .valor, #estante-final .deshielo .valor { color: #86b58a; white-space: nowrap; }
 #estante .deshielo:disabled, #estante-final .deshielo:disabled { color: #7a7264; cursor: default; }
 #estante .poema-toggle, #estante-final .poema-toggle { flex: 0 0 auto; font-size: 11px; letter-spacing: .04em;
@@ -679,6 +685,8 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     <h2 id="final-titulo"></h2>
     <div class="sub" id="final-sub"></div>
     <div class="nombre-invierno" id="final-nombre" hidden></div>
+    <label class="nombre-etiqueta" for="final-nombre-campo" id="final-nombre-etiqueta" hidden>name this winter</label>
+    <input class="nombre-campo" id="final-nombre-campo" type="text" maxlength="40" autocomplete="off" hidden>
     <div class="sub" id="final-clave"></div>
 <div id="lamina-deshielo" aria-hidden="true">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 160" preserveAspectRatio="xMidYMid meet" role="img" aria-label="el jardín después del último hielo">
@@ -2232,7 +2240,17 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     volver();
   };
   $('otra-siembra').onclick = () => { $('pantalla-final').classList.add('escondido'); $('pantalla-inicio').classList.remove('escondido'); $('entrada-siembra').value = ''; $('entrada-siembra').focus(); pintarEstante(); pintarHistorialSemilla(); pintarLlevarInicio(); };
-  $('repetir-siembra').onclick = () => empezar(g.code);
+  $('repetir-siembra').onclick = () => { guardarNombreDelInvierno(); empezar(g.code); };
+  // the field writes the name as it is typed, and again when the thaw closes
+  const campoNombre = $('final-nombre-campo');
+  if (campoNombre) {
+    campoNombre.addEventListener('input', () => {
+      clearTimeout(campoNombre._t);
+      campoNombre._t = setTimeout(guardarNombreDelInvierno, 250);
+    });
+    campoNombre.addEventListener('change', guardarNombreDelInvierno);
+    campoNombre.addEventListener('blur', guardarNombreDelInvierno);
+  }
 
   // the thaw, read aloud: the same verses, one breath apart, and a way to stop
 let lectura = null;
@@ -2400,13 +2418,36 @@ function leerEstante() {
   try { const raw = localStorage.getItem(ESTANTE_KEY); const list = raw ? JSON.parse(raw) : []; return Array.isArray(list) ? list : []; }
   catch (_) { return []; }
 }
+// the name the player writes wins over the generated one; an empty field falls
+// back to the generated name, so no entry is ever left without a line
+function nombreEscrito(generado) {
+  const campo = document.getElementById('final-nombre-campo');
+  const escrito = campo ? campo.value.trim() : '';
+  return escrito || generado || '';
+}
+function guardarNombreDelInvierno() {
+  if (!ultimoDeshielo) return;
+  const campo = document.getElementById('final-nombre-campo');
+  if (!campo) return;
+  const nombre = nombreEscrito(campo.dataset.generado || '');
+  try {
+    const list = leerEstante();
+    const i = list.findIndex(x => x.at === ultimoDeshielo);
+    if (i < 0) return;
+    if (nombre) list[i].name = nombre; else delete list[i].name;
+    localStorage.setItem(ESTANTE_KEY, JSON.stringify(recortarEstante(list)));
+    pintarEstante();
+  } catch (_) {}
+}
+let ultimoDeshielo = null;
 function guardarDeshielo(e) {
   try {
     const list = leerEstante();
     const ahora = new Date();
+    ultimoDeshielo = ahora.toISOString();
     list.unshift({
       code: e.code,
-      at: ahora.toISOString(),
+      at: ultimoDeshielo,
       local: ahora.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
       title: e.title,
       name: e.name || null,
@@ -2760,6 +2801,14 @@ function mostrarFinal() {
     if (nombre) {
       nombre.textContent = e.name ? '«' + e.name + '»' : '';
       nombre.hidden = !e.name;
+    }
+    // the name is the player's to change: the field opens with the generated one
+    const campo = $('final-nombre-campo'), etiqueta = $('final-nombre-etiqueta');
+    if (campo) {
+      campo.value = e.name || '';
+      campo.dataset.generado = e.name || '';
+      campo.hidden = false;
+      if (etiqueta) etiqueta.hidden = false;
     }
     const fs = $('final-sub');
     if (e.subtitle) { fs.textContent = e.subtitle; fs.style.display = ''; } else { fs.style.display = 'none'; }

@@ -2707,3 +2707,72 @@ test('at 375px the shelf row wraps and the name is never squeezed', async ({ pag
   expect(m.desborde).toBe(false);
   expect(m.documento).toBe(false);
 });
+
+// ── salto 11: el nombre se puede cambiar ───────────────────────────────────
+async function deshieloConNombre(page, poema) {
+  await page.goto('/index.html');
+  await page.evaluate((poema) => {
+    localStorage.removeItem('wordhoard.thaws');
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const s = original(code || 'seed-2xk5l0');
+      s.pouch = ['lantern', 'lantern', 'crow', 'crow', 'moss'];
+      s.sky = new Array(14).fill(0); s.forecast = 0;
+      s.poem = poema.slice(); s.bloomed = poema.length;
+      return s;
+    };
+  }, poema);
+  await page.fill('#entrada-siembra', 'seed-2xk5l0');
+  await page.click('#comenzar');
+  for (let n = 0; n < 14; n++) { await page.click('#noche'); await page.waitForTimeout(40); }
+}
+
+test('the thaw opens a field with the generated name already written', async ({ page }) => {
+  await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
+  const campo = page.locator('#final-nombre-campo');
+  await expect(campo).toBeVisible();
+  await expect(campo).toHaveValue('fire and clod');
+  await expect(page.locator('#final-nombre')).toHaveText('«fire and clod»');
+});
+
+test('a name the player writes is the one the shelf keeps', async ({ page }) => {
+  await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
+  await page.fill('#final-nombre-campo', 'el invierno de las brasas');
+  await page.locator('#final-nombre-campo').blur();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wordhoard.thaws'))[0].name)).toBe('el invierno de las brasas');
+  await page.reload();
+  await expect(page.locator('#estante .deshielo .nombre')).toHaveText('«el invierno de las brasas»');
+});
+
+test('an untouched field keeps the generated name, and an empty one falls back to it', async ({ page }) => {
+  await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
+  // sin tocar nada, el estante ya tiene el generado
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wordhoard.thaws'))[0].name)).toBe('fire and clod');
+  // vaciarlo no deja la entrada sin nombre
+  await page.fill('#final-nombre-campo', '');
+  await page.locator('#final-nombre-campo').blur();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wordhoard.thaws'))[0].name)).toBe('fire and clod');
+  await page.reload();
+  await expect(page.locator('#estante .deshielo .nombre')).toHaveText('«fire and clod»');
+});
+
+test('a 40-character name fits the shelf row on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'seed-largo1', at: '2026-12-29T07:00:00.000Z', local: 'Dec 29, 2026, 07:00 AM', title: 'The hoard sings', name: 'x'.repeat(40), metric: 2, value: 21, bloomed: 6, grafts: 0, lines: ['a line', 'b line'] },
+    ]));
+  });
+  await page.reload();
+  const m = await page.evaluate(() => {
+    const lista = document.querySelector('#estante .estante-lista');
+    const nombre = document.querySelector('#estante .deshielo .nombre');
+    return { desborde: lista.scrollWidth > lista.clientWidth + 1, documento: document.documentElement.scrollWidth > window.innerWidth + 2, alto: Math.round(nombre.getBoundingClientRect().height) };
+  });
+  expect(m.desborde).toBe(false);
+  expect(m.documento).toBe(false);
+  expect(m.alto).toBeGreaterThan(14); // envuelve en dos líneas en vez de cortarse
+});
