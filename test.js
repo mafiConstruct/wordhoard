@@ -469,6 +469,45 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   ok(a.ending.hero === V.heroVerse(a) && a.ending.lines.includes(a.ending.hero), 'the thaw finds the hero line by asking, not by reading its words');
 }
 
+// ---------- the word carried out of a winter ----------
+{
+  // with a carry, the word comes first and the rest of the winter is untouched:
+  // same pouch behind it, same sky, same nights
+  const plain = V.newGame('carry-base');
+  const carried = V.newGame('carry-base', { word: 'ember', from: 'carry-from' });
+  ok(carried.pouch[0] === 'ember', 'the carried word goes first: ' + JSON.stringify(carried.pouch));
+  ok(JSON.stringify(carried.pouch.slice(1)) === JSON.stringify(plain.pouch), 'the pouch behind it is the same pouch');
+  ok(JSON.stringify(carried.sky) === JSON.stringify(plain.sky), 'the sky is the same sky');
+  ok(carried.carry && carried.carry.word === 'ember' && carried.carry.from === 'carry-from', 'the game remembers where it came from');
+  ok(plain.carry === null, 'no carry, nothing to remember');
+  ok(carried.pouch.length === plain.pouch.length + 1, 'exactly one more seed');
+}
+{
+  // a word that has never been heard of still arrives: it is just a word
+  const g = V.newGame('carry-odd', { word: 'zzz', from: 'x' });
+  ok(g.pouch[0] === 'zzz');
+  ok(typeof V.traits('zzz').growth === 'number');
+}
+{
+  // it blooms like any other word and counts in the poem
+  const g = V.newGame('carry-bloom', { word: 'ember', from: 'seed-old' });
+  const bed = g.beds.findIndex(b => !b);
+  V.plantAt(g, bed, 'ember');
+  for (let n = 0; n < V.DAYS && !g.over; n++) {
+    for (let i = 0; i < V.BEDS && g.actions > 0; i++) {
+      const p = g.beds[i];
+      if (p && p.water === 0) V.water(g, i);
+    }
+    for (let i = 0; i < V.BEDS && g.actions > 0; i++) {
+      const p = g.beds[i];
+      if (p && !p.sheltered && g.forecast - p.traits.hardiness >= 1) V.shelter(g, i);
+    }
+    V.endDay(g);
+  }
+  ok(g.poem.includes('ember'), 'the carried word blooms and keeps: ' + JSON.stringify(g.poem));
+  ok(g.ending.value >= 1, 'it is worth what any word is worth');
+}
+
 console.log('checks run: ' + checks);
 console.log(fails === 0 ? 'MEMORY OK' : 'MEMORY FAILURES: ' + fails);
 console.log(fails === 0 ? 'WEATHER OK' : 'WEATHER FAILURES: ' + fails);

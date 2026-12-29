@@ -2457,3 +2457,41 @@ test('the hoard shows its value in the strip while the game is being played', as
   const cajaMovil = await page.locator('#presupuesto-verso').boundingBox();
   expect(Math.round(cajaMovil.height)).toBeLessThanOrEqual(30);
 });
+
+test('with nothing in flower the thaw offers no word to carry', async ({ page }) => {
+  await begin(page, 'carry-empty');
+  for (let i = 0; i < 14; i++) await page.locator('#noche').press('Enter');
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  await expect(page.locator('#llevar-final')).toBeHidden();
+});
+
+test('the thaw carries exactly one bloomed word into the next winter', async ({ page }) => {
+  await beginWithSeed(page, 'lantern', false, 12); // blooms at 14, thaw right after
+  const bed = page.locator('#camas .cama').first();
+  await bed.click();
+  for (let n = 0; n < 3; n++) {
+    await page.click('[data-modo="regar"]'); await bed.click();
+    await page.click('[data-modo="luz"]'); await bed.click();
+    await page.click('#noche');
+  }
+  await expect(page.locator('#pantalla-final')).toBeVisible();
+  await expect(page.locator('#llevar-final')).toBeVisible();
+  await expect(page.locator('#llevar-opciones [role="radio"]')).toHaveCount(1);
+  await expect(page.locator('#llevar-opciones [role="radio"][aria-checked="true"]')).toHaveCount(1);
+  await expect(page.locator('#llevar-opciones [role="radio"]').first()).toHaveText('«lantern»');
+  await expect(page.locator('#llevar-nota')).toContainText('from the winter of');
+  await page.reload();
+  await expect(page.locator('#llevar-inicio')).toBeVisible();
+  await expect(page.locator('#llevar-inicio')).toContainText('carrying «lantern»');
+  await page.fill('#entrada-siembra', 'carry-next');
+  await page.click('#comenzar');
+  const primera = page.locator('#semillas > .semilla').first();
+  await expect(primera.locator('.palabra-semilla')).toHaveText('lantern');
+  await expect(primera.locator('.llevada')).toContainText('from the winter of');
+  const franja = await page.locator('#poema-en-curso').boundingBox();
+  expect(Math.round(franja.height)).toBe(92);
+  const acciones = await page.locator('#caja-acciones').boundingBox();
+  expect(acciones.y).toBeLessThan(720);
+  await page.locator('#camas .cama').first().click();
+  await expect(page.locator('#camas .cama').first().locator('.palabra')).toHaveText('lantern');
+});

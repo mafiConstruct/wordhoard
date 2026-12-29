@@ -105,17 +105,25 @@
     return sky;
   }
 
-  function newGame(seedCode) {
+  function newGame(seedCode, carry) {
     const code = (seedCode && String(seedCode).trim()) || ('seed-' + Math.floor(Math.random() * 1e9).toString(36));
     const rng = mulberry32(hashStr(code));
     const lex = LEXICON.slice();
     const pouch = [];
     for (let i = 0; i < 5; i++) pouch.push(lex.splice(Math.floor(rng() * lex.length), 1)[0]);
     if (rng() < 0.25) pouch.push(RARE[Math.floor(rng() * RARE.length)]);
+    // the word carried out of the last winter is a word like any other: it goes
+    // first in the pouch and changes nothing else, so the same seed still deals
+    // the same nights, the same sky and the same pouch behind it
+    let llevada = null;
+    if (carry && typeof carry.word === 'string' && carry.word) {
+      llevada = { word: carry.word, from: String(carry.from || '') };
+      pouch.unshift(carry.word);
+    }
     const state = {
       code, rng, day: 1, actions: ACTIONS_PER_DAY,
       beds: new Array(BEDS).fill(null),
-      pouch, poem: [], bloomRecords: [], grafts: 0, bloomed: 0, vigorous: {}, lost: [], bornThemes: {},
+      pouch, poem: [], bloomRecords: [], grafts: 0, bloomed: 0, vigorous: {}, lost: [], bornThemes: {}, carry: llevada,
       scarred: {}, parents: {}, frozenBeds: {},
       log: [], over: false, ending: null,
       windStock: lex.concat(RARE.filter(w => !pouch.includes(w))),
