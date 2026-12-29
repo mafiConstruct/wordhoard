@@ -2236,7 +2236,7 @@ test('the thaw line keeps three things and more holds the rest, with nothing los
   // value, and the note about what the value is for. No nights, no losses,
   // no grafts, no diversity, no blooms.
   const linea = (await page.locator('#final-stats').innerText()).split('\n')[0];
-  expect(linea).toMatch(/^\d+ words? kept · hoard value \d+( · the hoard sings at 14, with a closed verse)?$/);
+  expect(linea).toMatch(/^\d+ words? kept · hoard value \d+( · the hoard sings at 19)?$/);
   expect(linea).not.toMatch(/night|bloom|graft|diversity|lost/);
   // the rest is one click away, not gone
   const detalle = page.locator('#final-detalle');
@@ -2471,7 +2471,7 @@ test('the hoard shows its value in the strip while the game is being played', as
   await abrir(1152, 720);
   const linea = page.locator('#presupuesto-verso');
   await expect(linea).toBeVisible();
-  await expect(page.locator('#hoard-linea')).toHaveText('the hoard · value 8 · 14 sings');
+  await expect(page.locator('#hoard-linea')).toHaveText('the hoard · value 10 · 19 sings');
   // the budget on the left, the hoard on the right, on one row, inside the fold
   const caja = await linea.boundingBox();
   const izq = await page.locator('#presupuesto-texto').boundingBox();
@@ -2485,7 +2485,7 @@ test('the hoard shows its value in the strip while the game is being played', as
   expect(Math.round(franja.height)).toBe(92);
   // a phone: it wraps to one more line and never overflows sideways
   await abrir(375, 720);
-  await expect(page.locator('#hoard-linea')).toHaveText('the hoard · value 8 · 14 sings');
+  await expect(page.locator('#hoard-linea')).toHaveText('the hoard · value 10 · 19 sings');
   const desborde = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(desborde).toBeLessThanOrEqual(0);
   const cajaMovil = await page.locator('#presupuesto-verso').boundingBox();

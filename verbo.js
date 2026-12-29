@@ -262,6 +262,9 @@
   }
 
   function endDay(state) {
+    // cuántos temas tenían un verso cerrado antes de esta noche: el premio es
+    // para la noche en que se cierra un verso, no para todas las que siguen
+    const cerradosAntes = closedThemeCount(state);
     const frost = state.forecast;
     if (frost > 0) say(state, 'frost, force ' + frost + '.');
 
@@ -376,7 +379,7 @@
     // el poema trabaja de noche: con un verso cerrado la noche empieza con una
     // acción más. El premio es monotónico (el poema no pierde palabras), así que
     // se recalcula cada noche y nunca hay que descontarlo.
-    const cerrado = closedVerseCount(state) >= 1;
+    const cerrado = closedThemeCount(state) > cerradosAntes;
     state.actions = ACTIONS_PER_DAY + (cerrado ? 1 : 0);
     state.bonus = cerrado;
     state.forecast = state.day <= DAYS ? state.sky[state.day - 1] : 0;
@@ -486,11 +489,10 @@
   const THEME_ORDER = ['flame', 'tide', 'leaf', 'loam', 'night', 'wing', 'stone'];
 
   function verseClosed(ws) {
-    const letters = ws.join('').length;
-    if (letters >= VERSE_LETTERS) return true;
-    if (ws.length < VERSE_WORDS) return false;
-    const fams = ws.map(w => familyOf(w));
-    return fams.some((f, i) => fams.indexOf(f) !== i);
+    // el verso ya se agrupa por tema: dos palabras de la misma línea cierran.
+    // Una palabra sola cierra si junta 16 letras.
+    if (ws.join('').length >= VERSE_LETTERS) return true;
+    return ws.length >= VERSE_WORDS;
   }
 
   function groupVerses(state) {
@@ -501,6 +503,7 @@
     const bornChild = bornRecord ? bornRecord.word : null;
     const words = kept.filter(w => w !== hero && w !== bornChild).slice(0, 9);
     const groups = [];
+    const themes = [];
     const rares = [];
     const byTheme = {};
     for (const w of words) {
@@ -508,8 +511,10 @@
       const t = state.bloomRecords.find(r => r.word === w)?.theme || themeOf(w, state);
       (byTheme[t] = byTheme[t] || []).push(w);
     }
-    let verse = [];
-    const pushVerse = () => { if (verse.length) { groups.push(verse); verse = []; } };
+    let verse = [], verseTheme = null;
+    const pushVerse = () => {
+      if (verse.length) { groups.push(verse); themes.push(verseTheme); verse = []; verseTheme = null; }
+    };
     for (const t of THEME_ORDER) {
       const group = byTheme[t];
       if (!group) continue;
@@ -517,18 +522,24 @@
       for (const w of group) {
         if (verse.length >= VERSE_WORDS) pushVerse();
         verse.push(w);
+        if (!verseTheme) verseTheme = t;
       }
     }
     pushVerse();
+    const closed = groups.map(verseClosed);
+    // paga el primer cierre de cada tema: cerrar dos veces el mismo tema no suma dos veces
+    const closedThemes = [...new Set(themes.filter((t, i) => closed[i] && t))];
     return {
-      kept, hero, bornRecord, bornChild, words, rares, groups,
+      kept, hero, bornRecord, bornChild, words, rares, groups, themes, closed,
+      closedThemes,
       themed: groups.map(g => g.join(', ')),
-      closed: groups.map(verseClosed),
-      closedCount: groups.filter(verseClosed).length,
+      closedCount: closed.filter(Boolean).length,
+      closedThemeCount: closedThemes.length,
     };
   }
 
   function closedVerseCount(state) { return groupVerses(state).closedCount; }
+  function closedThemeCount(state) { return groupVerses(state).closedThemeCount; }
 
   function composePoem(state) {
     // a word that bloomed anywhere is saved, even if another copy of it died:
@@ -580,10 +591,10 @@
     const distinct = [...new Set(state.poem)];
     const bornWords = [...new Set(state.bloomRecords.filter(r => r.grafted).map(r => r.word))].filter(w => distinct.includes(w));
     const born = bornWords.length;
-    const closed = closedVerseCount(state);
+    const closed = closedThemeCount(state);
     const value = distinct.length + born * 2 + closed * 2;
     let title;
-    if (value >= 14 && closed >= 1) title = 'The hoard sings';
+    if (value >= 19) title = 'The hoard sings';
     else if (value >= 5) title = 'Just enough';
     else if (state.poem.length >= 1) title = 'Almost nothing';
     else title = 'Silence';
@@ -612,6 +623,6 @@
     traits, blend, familyOf, themeOf, plantTheme, composePoem, aliveCount, frostDamage,
     LEXICON, RARE, THEME_MAP, STAGES, BEDS, DAYS, ACTIONS_PER_DAY, frostFor, dealSky,
     mulberry32, hashStr, heroVerse, heroLine, rowEffect, rowHasTheme, EFFECT_THEMES,
-    groupVerses, closedVerseCount, verseClosed, VERSE_WORDS, VERSE_LETTERS,
+    groupVerses, closedVerseCount, closedThemeCount, verseClosed, VERSE_WORDS, VERSE_LETTERS,
   };
 });
