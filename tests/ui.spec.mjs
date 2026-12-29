@@ -1659,7 +1659,9 @@ test('the strip reads a closed verse by its theme and only the open one keeps it
     const original = VERBO.newGame;
     VERBO.newGame = code => {
       const state = original('strip-read');
-      const ws = ['kettle', 'lantern', 'ember', 'acorn', 'crow', 'husk'];
+      // dos versos cerrados (dos palabras del mismo tema y la misma familia) y
+      // uno abierto de una palabra: el poema de cuatro líneas de la franja
+      const ws = ['ember', 'ash', 'acorn', 'ivy', 'husk'];
       state.poem = ws.slice();
       state.bloomed = ws.length;
       state.bloomRecords = ws.map(w => ({ word: w, grafted: false }));
@@ -1672,13 +1674,13 @@ test('the strip reads a closed verse by its theme and only the open one keeps it
   const tags = await page.locator('#poema-en-curso .tema-verso').evaluateAll(els => els.map(e => e.textContent.trim()));
   // the closed verses read like the thaw: the theme and nothing else
   expect(tags[0]).toBe('flame');
-  expect(tags[1]).toBe('flame · leaf · loam');
+  expect(tags[1]).toBe('leaf');
   // the verse that can still take words keeps its count, and only that one
   expect(tags[2]).toMatch(/ · \d+ more word$/);
-  expect(tags.filter(x => /more word/.test(x))).toHaveLength(0);
+  expect(tags.filter(x => /more word/.test(x))).toHaveLength(1);
   expect(tags[3]).toBe('closing');
   // the fixed line under the strip still carries the same number
-  await expect(page.locator('#presupuesto-texto')).toHaveText('next verse · room for two words');
+  await expect(page.locator('#presupuesto-texto')).toHaveText('room for 1 more word');
   // and the strip keeps its four whole rows, so nothing below it moves
   const geo = await page.evaluate(() => ({
     poema: Math.round(document.querySelector('#poema-en-curso').getBoundingClientRect().height),
@@ -1709,7 +1711,7 @@ test('a verse that shares two themes still shows its budget while it can grow', 
   const tags = await page.locator('#poema-en-curso .tema-verso').evaluateAll(els => els.map(e => e.textContent.trim()));
   expect(tags[0]).toBe('flame');
   expect(tags[1]).toBe('flame · leaf');
-  expect(tags.filter(x => /more word/.test(x))).toHaveLength(0);
+  expect(tags.filter(x => /more word/.test(x))).toHaveLength(1);
   await expect(page.locator('#presupuesto-texto')).toHaveText('next verse · room for two words');
 });
 
@@ -1779,7 +1781,25 @@ test('on a phone the strip stacks in one column and stays inside its box', async
     const original = VERBO.newGame;
     VERBO.newGame = code => {
       const state = original('strip-phone');
-      const ws = ['kettle', 'lantern', 'ember', 'acorn', 'crow', 'husk'];
+      // dos versos cerrados (dos palabras del mismo tema y la misma familia) y
+      // uno abierto de una palabra: el poema de cuatro líneas de la franja
+      const porTema = {};
+      for (const w of VERBO.LEXICON) {
+        const t = VERBO.themeOf(w, state);
+        (porTema[t] = porTema[t] || []).push(w);
+      }
+      const pares = [];
+      for (const t of Object.keys(porTema)) {
+        const g = porTema[t];
+        for (let i = 0; i < g.length && pares.length < 2; i++) {
+          for (let j = i + 1; j < g.length; j++) {
+            if (VERBO.familyOf(g[i]) === VERBO.familyOf(g[j])) { pares.push([g[i], g[j]]); break; }
+          }
+        }
+      }
+      const usados = [].concat(...pares);
+      const suelta = VERBO.LEXICON.find(w => !usados.includes(w) && !VERBO.RARE.includes(w));
+      const ws = usados.concat([suelta]);
       state.poem = ws.slice();
       state.bloomed = ws.length;
       state.bloomRecords = ws.map(w => ({ word: w, grafted: false }));
