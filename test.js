@@ -237,6 +237,25 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   ok(r2 !== null && g.grafts === 1, 'two stems graft into a new word');
 }
 {
+  // la semilla que vuelve es una palabra nueva si al jardín le quedan; si no, la misma
+  const g = V.newGame('semilla-a');
+  g.forecast = 0;
+  V.plantAt(g, 0, 'ember');
+  g.beds[0].stage = 4; g.beds[0].progress = 99; g.beds[0].water = 1;
+  const stockAntes = g.windStock.length;
+  V.endDay(g);
+  ok(g.poem.length === 1 && g.poem[0] === 'ember', 'the bloom still goes to the poem');
+  ok(g.windStock.length === stockAntes - 1 && g.pouch[g.pouch.length - 1] !== 'ember', 'the seed that comes back is a word the garden had not dealt');
+  const vacio = V.newGame('semilla-b');
+  vacio.forecast = 0;
+  vacio.windStock = [];
+  V.plantAt(vacio, 0, 'ember');
+  vacio.beds[0].stage = 4; vacio.beds[0].progress = 99; vacio.beds[0].water = 1;
+  V.endDay(vacio);
+  ok(vacio.pouch[vacio.pouch.length - 1] === 'ember', 'with no new words left, the same word comes back');
+}
+
+{
   // el poema trabaja de noche: un verso cerrado da una acción más, y sólo una
   const con = V.newGame('bonus-a');
   con.poem = ['ember', 'ash'];
@@ -263,8 +282,11 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   h.poem = ['ember', 'ivy', 'owl']; h.vigorous = { ivy: true }; h.bloomRecords=h.poem.map(word=>({word,grafted:word==='ivy'})); V.finish(h);
   ok(h.ending.born === 1 && h.ending.value === 7 && h.ending.bloomed === 0, 'one born bloom is worth three: 3 words + 2 for the born + 2 for the closed verse = 7');
   const k = V.newGame('hoard-c');
-  k.poem = ['ember', 'ivy', 'owl', 'elm']; k.vigorous = { ivy: true, owl: true }; k.bloomRecords=k.poem.map(word=>({word,grafted:word==='ivy'||word==='owl'})); V.finish(k);
-  ok(k.ending.value === 12 && k.ending.title === 'The hoard sings', 'born blooms lift the title: 4 words + 2 born x2 + 2 closed x2 = 12 = The hoard sings');
+  k.poem = ['ember', 'ivy', 'owl', 'elm', 'bark', 'salt', 'moss', 'crow']; k.vigorous = { ivy: true, owl: true }; k.bloomRecords=k.poem.map(word=>({word,grafted:word==='ivy'||word==='owl'})); V.finish(k);
+  ok(k.ending.value === 14 && k.ending.title === 'The hoard sings', 'born blooms lift the title: 8 words + 2 born x2 + 2 for the closed verse = 14 = The hoard sings');
+  const corto = V.newGame('hoard-c3');
+  corto.poem = ['ember', 'ivy', 'owl', 'elm']; corto.vigorous = { ivy: true, owl: true }; corto.bloomRecords=corto.poem.map(word=>({word,grafted:word==='ivy'||word==='owl'})); V.finish(corto);
+  ok(corto.ending.value === 12 && corto.ending.title !== 'The hoard sings', 'with 12 the hoard does not sing: the high ending asks for 14');
   const dup = V.newGame('hoard-e');
   dup.poem = ['salt','salt','salt','salt','salt','salt']; dup.bloomRecords = dup.poem.map(word=>({word,grafted:false})); V.finish(dup);
   ok(dup.ending.value === 1 && dup.ending.title === 'Almost nothing', 'six blooms of one word are worth one word');
