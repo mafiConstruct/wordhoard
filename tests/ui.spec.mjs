@@ -1641,13 +1641,13 @@ test('a plant names its theme before it blooms, and the verse shows it', async (
   expect(tags.length).toBeGreaterThan(1);
   for (const t of tags) {
     // a closed verse names only its theme, the way the thaw reads it; the open
-    // one adds how much of its 16 letters is left
+    // one adds how many words the open verse still takes
     const ok = kinds.some(k => t.startsWith(k)) || themes.some(th => t === th || t.startsWith(th + ' · '));
     expect(ok, 'unexpected line tag: ' + t).toBe(true);
   }
   // and while actions remain, the verse still to be filled shows its budget
   // the budget line sits under the verses, fixed, and never scrolls with them
-  await expect(page.locator('#presupuesto-texto')).toHaveText(/^(\d+ of 16 letters|next verse · 0 of 16 letters)$/);
+  await expect(page.locator('#presupuesto-texto')).toHaveText(/^(room for \d+ more words?|next verse · room for two words)$/);
 });
 
 test('the strip reads a closed verse by its theme and only the open one keeps its budget', async ({ page }) => {
@@ -1674,11 +1674,11 @@ test('the strip reads a closed verse by its theme and only the open one keeps it
   expect(tags[0]).toBe('flame');
   expect(tags[1]).toBe('flame · leaf · loam');
   // the verse that can still take words keeps its count, and only that one
-  expect(tags[2]).toMatch(/ · \d+\/16$/);
-  expect(tags.filter(x => /\/16/.test(x))).toHaveLength(1);
+  expect(tags[2]).toMatch(/ · \d+ more word$/);
+  expect(tags.filter(x => /more word/.test(x))).toHaveLength(0);
   expect(tags[3]).toBe('closing');
   // the fixed line under the strip still carries the same number
-  await expect(page.locator('#presupuesto-texto')).toHaveText('4 of 16 letters');
+  await expect(page.locator('#presupuesto-texto')).toHaveText('next verse · room for two words');
   // and the strip keeps its four whole rows, so nothing below it moves
   const geo = await page.evaluate(() => ({
     poema: Math.round(document.querySelector('#poema-en-curso').getBoundingClientRect().height),
@@ -1708,9 +1708,9 @@ test('a verse that shares two themes still shows its budget while it can grow', 
   await page.click('#comenzar');
   const tags = await page.locator('#poema-en-curso .tema-verso').evaluateAll(els => els.map(e => e.textContent.trim()));
   expect(tags[0]).toBe('flame');
-  expect(tags[1]).toBe('flame · leaf · 12/16');
-  expect(tags.filter(x => /\/16/.test(x))).toHaveLength(1);
-  await expect(page.locator('#presupuesto-texto')).toHaveText('12 of 16 letters');
+  expect(tags[1]).toBe('flame · leaf');
+  expect(tags.filter(x => /more word/.test(x))).toHaveLength(0);
+  await expect(page.locator('#presupuesto-texto')).toHaveText('next verse · room for two words');
 });
 
 test('the coach line grows to fit a long frost warning, with no scrollbar', async ({ page }) => {
@@ -1812,7 +1812,7 @@ test('on a phone the strip stacks in one column and stays inside its box', async
   expect(geo.poema.h).toBe(46); // the two rows the phone shows
   expect(geo.poema.top).toBe(0); // the strip opens on the first line
   expect(geo.dentro).toBe(true);
-  expect(geo.izq).toMatch(/^\d+ of 16 letters$/);
+  expect(geo.izq).toMatch(/^(room for \d+ more words?|next verse · room for two words)$/);
   expect(geo.der).toMatch(/^the hoard · value \d+/);
   expect(geo.izqCortado).toBe(false);
   expect(geo.derCortado).toBe(false);
@@ -2396,7 +2396,7 @@ test('the poem strip cuts between rows, never through one, and the budget stays 
   expect(largo.mitad).toBe(false);
   expect(largo.fade).toBe('1');
   expect(largo.fuera).toBe(true);
-  expect(largo.presupuesto).toMatch(/\d+ of 16 letters|next verse · 0 of 16 letters/);
+  expect(largo.presupuesto).toMatch(/room for \d+ more words?|next verse · room for two words/);
   expect(largo.scrollTop).toBe(0);
   await page.goto('/index.html');
   await page.evaluate(() => {
