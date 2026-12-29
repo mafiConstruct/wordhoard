@@ -429,6 +429,11 @@ header .datos #codigo { white-space: nowrap; }
 #estante .estante-transfer button, #estante-final .estante-transfer button { font-size: 12px; }
 #estante .estante-pegar, #estante-final .estante-pegar { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 #estante .estante-pegar-ayuda, #estante-final .estante-pegar-ayuda { font-size: 11px; color: #86b58a; margin: 0; }
+#estante .estante-libro-caja, #estante-final .estante-libro-caja { margin-top: 8px; }
+#estante .estante-libro-texto, #estante-final .estante-libro-texto { width: 100%; min-height: 160px; max-height: 320px; overflow: auto;
+  font-family: inherit; font-size: 12px; line-height: 1.5; color: #d7ffd2; background: #0e1a10;
+  border: 1px solid var(--line); border-radius: 4px; padding: 10px; resize: vertical; }
+#estante .estante-libro-todo, #estante-final .estante-libro-todo { margin-top: 6px; font-size: 12px; }
 #estante .estante-texto, #estante-final .estante-texto { width: 100%; min-height: 74px; font-family: inherit; font-size: 12px;
   background: #0d1a12; color: var(--bright); border: 1px solid var(--line); border-radius: 4px; padding: 8px; resize: vertical; }
 #estante .estante-restaurar, #estante-final .estante-restaurar { align-self: flex-start; font-size: 12px; }
@@ -672,7 +677,12 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   <div class="estante-lista"></div>
   <div class="estante-transfer">
     <button type="button" class="estante-copiar" hidden>copy my shelf</button>
+    <button type="button" class="estante-libro" hidden>the book of winters</button>
     <button type="button" class="estante-traer" hidden>bring my shelf</button>
+  </div>
+  <div class="estante-libro-caja" hidden>
+    <textarea class="estante-libro-texto" readonly aria-label="the book of winters, ready to select and copy by hand"></textarea>
+    <button type="button" class="estante-libro-todo">select all</button>
   </div>
   <div class="estante-pegar" hidden>
     <p class="estante-pegar-ayuda">paste a shelf you copied in another browser; nothing is run, and entries already here are left alone.</p>
@@ -833,7 +843,12 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       <div class="estante-lista"></div>
       <div class="estante-transfer">
         <button type="button" class="estante-copiar" hidden>copy my shelf</button>
+        <button type="button" class="estante-libro" hidden>the book of winters</button>
         <button type="button" class="estante-traer" hidden>bring my shelf</button>
+      </div>
+      <div class="estante-libro-caja" hidden>
+        <textarea class="estante-libro-texto" readonly aria-label="the book of winters, ready to select and copy by hand"></textarea>
+        <button type="button" class="estante-libro-todo">select all</button>
       </div>
       <div class="estante-pegar" hidden>
         <p class="estante-pegar-ayuda">paste a shelf you copied in another browser; nothing is run, and entries already here are left alone.</p>
@@ -2551,6 +2566,24 @@ const ESTANTE_PREFIX = 'WORDHOARD-SHELF-1';
 function escapar(t) {
   return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+// the shelf as something a person can read: one winter after another, newest
+// first, with its name, its date, its worth and its verses. The transfer text
+// stays the way it is; this is only for reading.
+function textoLibro() {
+  const lista = leerEstante().slice();
+  if (!lista.length) return '';
+  return lista.map(e => {
+    const nombre = (typeof e.name === 'string' && e.name.trim()) ? e.name.trim() : (e.code || '');
+    const cabeza = ['«' + nombre + '»'];
+    const meta = [];
+    if (e.local) meta.push(e.local);
+    if (e.title) meta.push(e.title);
+    if (typeof e.value === 'number') meta.push('value ' + e.value);
+    if (meta.length) cabeza.push(meta.join(' · '));
+    const versos = Array.isArray(e.lines) ? e.lines.filter(l => typeof l === 'string' && l) : [];
+    return cabeza.concat(versos).join('\n');
+  }).join('\n\n');
+}
 function textoEstante() {
   // the name goes in front of the code: the name is what the player reads, the
   // code is what replays the winter, so both travel and neither is lost
@@ -2778,6 +2811,30 @@ function pintarEstante() {
         vaciar.textContent = 'empty the shelf';
         estanteAviso = '';
         vaciarEstante();
+      };
+    }
+    const libro = caja.querySelector('.estante-libro');
+    const libroCaja = caja.querySelector('.estante-libro-caja');
+    const libroTexto = caja.querySelector('.estante-libro-texto');
+    const libroTodo = caja.querySelector('.estante-libro-todo');
+    if (libroTodo && libroTexto) {
+      libroTodo.onclick = () => { libroTexto.focus(); libroTexto.select(); try { libroTexto.setSelectionRange(0, libroTexto.value.length); } catch (_) {} };
+    }
+    if (libro) {
+      libro.hidden = entries.length === 0;
+      libro.onclick = async () => {
+        const texto = textoLibro();
+        let done = false;
+        try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(texto); done = true; } } catch (_) {}
+        if (!done) {
+          const ta = document.createElement('textarea');
+          ta.value = texto; document.body.append(ta); ta.select();
+          try { done = document.execCommand('copy'); } catch (_) {}
+          ta.remove();
+        }
+        libro.textContent = done ? 'the book is copied' : 'copy failed — the book is here to take by hand';
+        if (!done && libroCaja && libroTexto) { libroTexto.value = texto; libroCaja.hidden = false; }
+        setTimeout(() => { libro.textContent = 'the book of winters'; }, 2600);
       };
     }
     const copiar = caja.querySelector('.estante-copiar');
