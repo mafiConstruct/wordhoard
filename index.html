@@ -1002,7 +1002,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     };
     const lineaHoard = () => {
       const v = valorHoard();
-      return v > 0 ? 'the hoard · value ' + v + (v < 10 ? ' · 10 sings' : '') : '';
+      if (!v) return '';
+      // el final alto pide dos cosas: valor y forma. La pista dice la que falta
+      if (v < 10) return 'the hoard · value ' + v + ' · 10 sings';
+      return 'the hoard · value ' + v + (V.closedVerseCount(g) >= 1 ? '' : ' · one closed verse');
     };
     const fijarPresupuesto = (texto) => {
       if (!presupuesto) return;
