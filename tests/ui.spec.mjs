@@ -887,8 +887,9 @@ test('the title screen shows a word growing before any rules', async ({ page }) 
   await expect(muestra.first().locator('.muestra-word')).toHaveText('«ember»');
   // the second is lit: a lamp sun hangs over it
   await expect(muestra.nth(1).locator('svg.planta circle[fill="#e8c872"]')).toHaveCount(1);
-  // the third is in bloom: the amber petal is open
-  await expect(muestra.nth(2).locator('svg.planta path[fill="#e8c872"]')).toHaveCount(1);
+  // the third is in bloom: it wears the bloom art of its theme
+  await expect(muestra.nth(2).locator('svg.planta use[href$="-flor"]')).toHaveCount(1);
+  await expect(muestra.nth(0).locator('svg.planta use[href$="-brote"]')).toHaveCount(1);
 });
 
 test('on a frost night the coach names the watering gamble', async ({ page }) => {

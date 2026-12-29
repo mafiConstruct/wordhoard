@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 48" width="192" height="48" role="img" aria-label="tema stone en cuatro estadios">
+  <g id="stone-semilla" transform="translate(0 0)">
+  <path d="M2,44h44" stroke="#4e4430" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M24,33.6c2.6,2.8 3.9,5.1 3.9,6.7a3.9,3.9 0 0 1-7.8,0c0-1.6 1.3-3.9 3.9-6.7z" fill="#c9a26b"/>
+  <path d="M24,41.4l-2.2,1.8M24,41.4l2.2,1.8" stroke="#3a2f1c" stroke-width="1.2" fill="none"/>
+  </g>
+  <g id="stone-brote" transform="translate(48 0)">
+  <path d="M2,44h44" stroke="#4e4430" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M24,44V32" stroke="#4f7a52" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M24.0,33.0 Q22.6,26.0 14.7,27.2 Q17.0,34.8 24.0,33.0 Z" fill="#86b58a"/>
+  <path d="M24.0,31.5 Q30.4,33.2 32.5,26.2 Q25.3,25.0 24.0,31.5 Z" fill="#a8e6a3"/>
+  </g>
+  <g id="stone-tallo" transform="translate(96 0)">
+  <path d="M2,44h44" stroke="#4e4430" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M24,44V16" stroke="#4f7a52" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M24.0,36.0 Q22.3,29.6 15.2,31.3 Q17.8,38.1 24.0,36.0 Z" fill="#86b58a"/>
+  <path d="M24.0,29.0 Q30.2,31.1 32.8,24.3 Q25.7,22.6 24.0,29.0 Z" fill="#a8e6a3"/>
+  <path d="M24.0,22.0 Q22.0,16.0 15.7,18.6 Q18.4,24.9 24.0,22.0 Z" fill="#86b58a"/>
+  <path d="M24.0,17.0 Q29.6,19.9 32.3,13.6 Q26.0,11.0 24.0,17.0 Z" fill="#a8e6a3"/>
+  <circle cx="24" cy="14" r="2.2" fill="#e8c872"/>
+  </g>
+  <g id="stone-flor" transform="translate(144 0)">
+  <path d="M2,44h44" stroke="#4e4430" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M24,44V18" stroke="#4f7a52" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M24.0,37.0 Q22.4,30.8 15.3,32.0 Q17.8,38.7 24.0,37.0 Z" fill="#86b58a"/>
+  <path d="M24.0,30.0 Q30.2,31.7 32.7,25.0 Q25.6,23.8 24.0,30.0 Z" fill="#8fbf8f"/>
+  <path d="M24.0,24.0 Q22.2,18.2 15.8,20.3 Q18.4,26.6 24.0,24.0 Z" fill="#86b58a"/>
+  <ellipse cx="18.6" cy="15.6" rx="3.4" ry="2.7" fill="#cfe8f2"/><ellipse cx="24.8" cy="12.2" rx="3.0" ry="2.4" fill="#9cc8a0"/><ellipse cx="29.6" cy="15.8" rx="2.8" ry="2.2" fill="#7a7264"/>
+  </g>
+</svg>
