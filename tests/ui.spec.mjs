@@ -463,7 +463,20 @@ test('word bodies and care marks follow growth and nightly care', async ({ page 
 });
 
 test('a bloom keeps its flower on the bed that night and the hoard shows flowers', async ({ page }) => {
-  await begin(page, 'seed-2xk5l0');
+  await page.goto('/index.html');
+  // la semilla tiene que estar en el morral desde el arranque: ahora el bloom
+  // devuelve una palabra nueva, no la misma, así que hace falta una copia de más
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const state = original(code || 'seed-2xk5l0');
+      state.pouch.push('lantern'); // una copia de más, la que queda tras plantarla
+      return state;
+    };
+  });
+  await page.fill('#entrada-siembra', 'seed-2xk5l0');
+  await page.click('#comenzar');
+  await expect(page.locator('#app')).toBeVisible();
   const bed = page.locator('#camas > .cama').first();
   for (let n = 0; n < 3; n++) {
     if (n === 0) await bed.click(); // plant lantern, the auto-selected first seed
