@@ -432,6 +432,10 @@ header .datos #codigo { white-space: nowrap; }
 #estante-final .estante-transfer[hidden], #fila-mas[hidden], #estante .estante-pegar[hidden] { display: none !important; }
 #estante .entrada, #estante-final .entrada { display: flex; gap: 6px; align-items: stretch; }
 #estante .entrada .deshielo, #estante-final .entrada .deshielo { flex: 1 1 auto; min-width: 0; }
+/* a 375px row: the name wraps instead of being squeezed to 40px, and the date
+   stops reserving 88px it cannot afford. The entry grows taller, nothing is cut. */
+#estante .deshielo, #estante-final .deshielo { flex-wrap: wrap; }
+#estante .deshielo .fecha, #estante-final .deshielo .fecha { min-width: auto; }
 #estante .deshielo .nombre, #estante-final .deshielo .nombre { color: #cfe6cf; font-style: italic; }
 #estante .deshielo .valor, #estante-final .deshielo .valor { color: #86b58a; white-space: nowrap; }
 #estante .deshielo:disabled, #estante-final .deshielo:disabled { color: #7a7264; cursor: default; }

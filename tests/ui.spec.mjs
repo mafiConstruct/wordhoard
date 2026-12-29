@@ -2681,3 +2681,29 @@ test('the shelf entry carries the name between the seed and the value', async ({
   await page.reload();
   await expect(page.locator('#estante .deshielo').nth(0).locator('.nombre')).toHaveText('«moss and talon»');
 });
+
+test('at 375px the shelf row wraps and the name is never squeezed', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'seed-5j1r2e', at: '2026-12-29T06:58:00.000Z', local: 'Dec 29, 2026, 06:58 AM', title: 'Almost nothing', name: 'loam and creek', metric: 2, value: 2, bloomed: 1, grafts: 0, lines: ['a line', 'b line'] },
+    ]));
+  });
+  await page.reload();
+  const m = await page.evaluate(() => {
+    const fila = document.querySelector('#estante .deshielo');
+    const nombre = fila.querySelector('.nombre');
+    const lista = document.querySelector('#estante .estante-lista');
+    return {
+      nombre: Math.round(nombre.getBoundingClientRect().width),
+      texto: nombre.textContent,
+      desborde: lista.scrollWidth > lista.clientWidth + 1,
+      documento: document.documentElement.scrollWidth > window.innerWidth + 2,
+    };
+  });
+  expect(m.texto).toBe('«loam and creek»');
+  expect(m.nombre).toBeGreaterThan(90); // no squeezed to 40px
+  expect(m.desborde).toBe(false);
+  expect(m.documento).toBe(false);
+});
