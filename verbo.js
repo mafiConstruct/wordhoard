@@ -213,6 +213,28 @@
   // the exact harm tonight's frost would do to this plant, unsheltered:
   // hardiness soaks the first points, night words shrug one more,
   // fire words always feel the cold
+  // ---------- the families that do something on the board ----------
+  // a stone word in a row shields the whole row from one point of frost; a tide
+  // word keeps the row's water one night longer; a wing word calls one more seed
+  // when it blooms. The three are exposed so a measurement can read them.
+  const EFFECT_THEMES = ['stone', 'tide', 'wing'];
+  function rowHasTheme(state, bed, theme) {
+    if (bed < 0 || bed >= BEDS) return false;
+    const first = Math.floor(bed / 3) * 3;
+    for (let i = first; i < first + 3; i++) {
+      const q = state.beds[i];
+      if (q && plantTheme(q, state) === theme) return true;
+    }
+    return false;
+  }
+  function rowEffect(state, bed) {
+    return {
+      stone: rowHasTheme(state, bed, 'stone'),
+      tide: rowHasTheme(state, bed, 'tide'),
+      wing: rowHasTheme(state, bed, 'wing'),
+    };
+  }
+
   function frostDamage(state, p) {
     if (state.forecast <= 0) return 0;
     const base = Math.max(0, state.forecast - p.traits.hardiness);
@@ -221,9 +243,14 @@
     // it is a gamble — dry words take less. At dusk the engine stamps
     // wetAtDusk so growth spending the water does not dry the word first.
     const wet = (p.wetAtDusk !== undefined ? p.wetAtDusk : p.water > 0) ? 1 : 0;
-    if (th === 'night') return Math.max(0, base - 1) + wet;
-    if (th === 'flame') return base + 1 + wet;
-    return base + wet;
+    const raw = th === 'night' ? Math.max(0, base - 1) + wet
+      : th === 'flame' ? base + 1 + wet
+      : base + wet;
+    // the stone in the row takes one bite less: exactly one, after the theme
+    // and the water have had their say, so the same bed with a flint beside it
+    // always reads one point lower than the same bed without
+    const stone = rowHasTheme(state, state.beds.indexOf(p), 'stone');
+    return stone ? Math.max(0, raw - 1) : raw;
   }
 
   function endDay(state) {
@@ -237,9 +264,11 @@
     const tag = (p, i) => '«' + p.word + '»' + (dup[p.word] > 1 ? ' (bed ' + (i + 1) + ')' : '');
 
     let frostHurt = false; // a word with no shelter took frost damage tonight
+    let tideHeld = false;  // a tide word kept its row's water one night longer
     for (let i = 0; i < BEDS; i++) {
       const p = state.beds[i];
       if (!p) continue;
+      const tideRow = rowHasTheme(state, i, 'tide');
       p.age++;
       p.wetAtDusk = p.water > 0;
       // growth
@@ -249,13 +278,16 @@
         const th0 = plantTheme(p, state);
         p.progress += 1 + (p.lit && th0 !== 'night' ? 1 : 0) + (p.lit && th0 === 'flame' ? 1 : 0);
         p.stage = Math.min(4, Math.floor(p.progress / stageCost(p.traits)));
-        p.water--;
+        if (tideRow && !p.waterHold) { p.waterHold = true; tideHeld = true; } else { p.water--; p.waterHold = false; }
         p.dry = 0;
       } else if (p.water <= 0 && p.traits.thirst > 0 && p.age >= 2) {
         p.health--;
         p.dryEver = true;
         say(state, tag(p, i) + ' went thirsty (−1 health).');
-      } else if (p.water > 0) { p.water--; p.dry = 0; }
+      } else if (p.water > 0) {
+        if (tideRow && !p.waterHold) { p.waterHold = true; tideHeld = true; } else { p.water--; p.waterHold = false; }
+        p.dry = 0;
+      }
       // frost: night words are at home in it; fire words suffer
       let frostTookIt = false;
       if (frost > 0 && !p.sheltered) {
@@ -270,7 +302,8 @@
           if (!p.biteNight) p.biteNight = state.day;
           if (p.wetAtDusk) p.frozeWet = true;
           if (p.sheltered) p.shelteredEver = true;
-          say(state, 'the frost hit ' + tag(p, i) + ' (−' + dmg + ')' + (p.wetAtDusk ? ' — wet, it froze harder.' : '.'));
+          const stone = rowHasTheme(state, i, 'stone');
+          say(state, 'the frost hit ' + tag(p, i) + ' (−' + dmg + ')' + (p.wetAtDusk ? ' — wet, it froze harder.' : '.') + (stone ? ' The stone in the row takes one bite less.' : ''));
           if (p.health > 0) { p.scarred = true; state.scarred[p.word] = true; } else frostTookIt = true;
         }
         else if (th === 'night' && base > 0) say(state, tag(p, i) + ' is at home in the frost.');
@@ -294,6 +327,7 @@
 
     // one hint per night, said after the damage lines, only if an unsheltered word was hurt
     if (frostHurt) say(state, 'A shelter would have turned it away.');
+    if (tideHeld) say(state, 'The tide in the row keeps the water one night longer.');
 
     // blooming at dawn
     for (let i = 0; i < BEDS; i++) {
@@ -305,8 +339,15 @@
         // one bloom, one seed back: replanting a saved word is a choice,
         // not a way to fill the garden with copies of it
         state.pouch.push(p.word);
+        // a wing word calls one more seed at dawn: the row that sang pays back
+        if (plantTheme(p, state) === 'wing' && state.windStock.length) {
+          const extra = state.windStock.splice(Math.floor(state.rng() * state.windStock.length), 1)[0];
+          state.pouch.push(extra);
+          say(state, tag(p, i) + ' bloomed and called one more seed: «' + extra + '».');
+        } else {
+          say(state, tag(p, i) + ' bloomed. The word is safe now.');
+        }
         state.beds[i] = null;
-        say(state, tag(p, i) + ' bloomed. The word is safe now.');
       }
     }
 
@@ -535,6 +576,6 @@
     newGame, endDay, plantAt, water, light, shelter, graft, prune, finish, stageCost,
     traits, blend, familyOf, themeOf, plantTheme, composePoem, aliveCount, frostDamage,
     LEXICON, RARE, THEME_MAP, STAGES, BEDS, DAYS, ACTIONS_PER_DAY, frostFor, dealSky,
-    mulberry32, hashStr, heroVerse, heroLine,
+    mulberry32, hashStr, heroVerse, heroLine, rowEffect, rowHasTheme, EFFECT_THEMES,
   };
 });

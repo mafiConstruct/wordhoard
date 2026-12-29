@@ -501,7 +501,11 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   #lateral::-webkit-scrollbar { width: 0; height: 0; }
   #lateral > * { flex: 0 0 auto; }
   .cama { min-height: 0; overflow: hidden; padding: 4px; }
-  .cama .planta { width: min(116px, 90%); height: 72px; margin-bottom: 0; }
+  .cama .planta { width: min(110px, 88%); height: 62px; margin-bottom: 0; }
+  #bolsa .semilla .aporte { margin-left: 7px; font-size: 10px; letter-spacing: .06em; color: #9cc8a0; }
+  #bolsa .semilla .aporte.repetida { color: #6f8f72; }
+  .cama .efecto { font-size: 9px; line-height: 1.25; color: #9cc8a0; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cama .tema { font-size: 10px; line-height: 1.1; }
   .cama .palabra { font-size: 14px; line-height: 1.2; padding: 2px 10px; margin-bottom: 2px; }
   .cama .estado { font-size: 11px; line-height: 1.25; min-height: 0; max-width: 100%;
@@ -1126,7 +1130,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         : '';
       const fueraDeTiempo = !!p && bloomEstimate(p.word, p).lit > V.DAYS - g.day + 1;
       const mordida = !!p && !!p.scarred;
-      d.setAttribute('aria-label', 'bed ' + (i + 1) + (p ? ', ' + p.word + ', ' + V.STAGES[Math.min(p.stage, 3)] + ', health ' + p.health + ', water ' + p.water + (p.lit ? ', lit' : ', unlit') + (p.sheltered ? ', sheltered' : ', unsheltered') + (mordida ? ', frost-bitten' : '') + (p && amenazaHelada ? (p.sheltered ? ', frost held off by the shelter' : (mordidaNoche >= p.health ? ', the frost tonight would kill it (−' + mordidaNoche + ')' : ', frost threatens it tonight (−' + mordidaNoche + ')') + (p.water > 0 ? ' and the water on it is freezing' : '')) : '') + (sedNoche ? ', will go thirsty tonight' : '') + (florNoche ? ', will bloom tonight' : '') + (fueraDeTiempo ? ', too late to bloom before the thaw' : '') + luzInfo + riegoInfo + (injertoSel.includes(i) ? ', chosen for the graft' : '') : bloomEchoes[i] ? ', empty — «' + bloomEchoes[i] + '» bloomed here and is safe in the hoard' : witherEchoes[i] ? ', empty — «' + witherEchoes[i] + '» went dark here this night' + (camaCongelada(i) ? '; the bed lies frozen — it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') : '') : !bloomEchoes[i] && camaCongelada(i) ? ', empty — the bed lies frozen from the frost; it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') : graftEchoes[i] ? ', empty — «' + graftEchoes[i].a + '» and «' + graftEchoes[i].b + '» intertwined here into «' + graftEchoes[i].w + '»' : ', empty'));
+      d.setAttribute('aria-label', 'bed ' + (i + 1) + (p ? ', ' + p.word + ', ' + V.STAGES[Math.min(p.stage, 3)] + ', health ' + p.health + ', water ' + p.water + (p.lit ? ', lit' : ', unlit') + (p.sheltered ? ', sheltered' : ', unsheltered') + (mordida ? ', frost-bitten' : '') + (V.plantTheme(p, g) === 'stone' ? ', the row takes one bite less' : '') + (V.plantTheme(p, g) === 'tide' ? ', the row keeps water one night more' : '') + (V.plantTheme(p, g) === 'wing' ? ', blooms into one more seed' : '') + (p && amenazaHelada ? (p.sheltered ? ', frost held off by the shelter' : (mordidaNoche >= p.health ? ', the frost tonight would kill it (−' + mordidaNoche + ')' : ', frost threatens it tonight (−' + mordidaNoche + ')') + (p.water > 0 ? ' and the water on it is freezing' : '')) : '') + (sedNoche ? ', will go thirsty tonight' : '') + (florNoche ? ', will bloom tonight' : '') + (fueraDeTiempo ? ', too late to bloom before the thaw' : '') + luzInfo + riegoInfo + (injertoSel.includes(i) ? ', chosen for the graft' : '') : bloomEchoes[i] ? ', empty — «' + bloomEchoes[i] + '» bloomed here and is safe in the hoard' : witherEchoes[i] ? ', empty — «' + witherEchoes[i] + '» went dark here this night' + (camaCongelada(i) ? '; the bed lies frozen — it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') : '') : !bloomEchoes[i] && camaCongelada(i) ? ', empty — the bed lies frozen from the frost; it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') : graftEchoes[i] ? ', empty — «' + graftEchoes[i].a + '» and «' + graftEchoes[i].b + '» intertwined here into «' + graftEchoes[i].w + '»' : ', empty'));
       d.className = 'cama' + (injertoSel.includes(i) ? ' seleccionada' : '') + (esObjetivo(p, i) ? ' objetivo' : '') + (!p && camaCongelada(i) ? ' congelada' : '');
       if (p) {
         const pre = plantPicture(p, amenazaHelada, mordida, V.plantTheme(p, g));
@@ -1171,6 +1175,22 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         tm.className = 'tema';
         tm.textContent = V.plantTheme(p, g);
         d.append(pre, tm, w, st, av);
+        // what this family does on the board, said on the bed itself
+        const temaPlanta = V.plantTheme(p, g);
+        const efecto = temaPlanta === 'stone' ? 'the row takes one bite less'
+          : temaPlanta === 'tide' ? 'the row keeps water one night more'
+          : temaPlanta === 'wing' ? 'one more seed at dawn' : '';
+        if (aporteCama && aporteCama.bed === i) {
+          const ef = document.createElement('div');
+          ef.className = 'efecto aporte-cama';
+          ef.textContent = aporteCama.txt;
+          d.append(ef);
+        } else if (efecto) {
+          const ef = document.createElement('div');
+          ef.className = 'efecto';
+          ef.textContent = efecto;
+          d.append(ef);
+        }
       } else if (bloomEchoes[i]) {
         // the bed where a word just bloomed keeps its flower this night:
         // the success stays where the player can see it before the bed frees up
@@ -1233,6 +1253,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       d.onclick = () => clicCama(i);
       camasEl.append(d);
     });
+    aporteCama = null; // said once, on the bed it belongs to
 
     // seeds
     // the wind can refill an empty pouch overnight, and a selected seed can be lost
@@ -1246,7 +1267,22 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       s.setAttribute('aria-pressed', String(w === semillaElegida));
       const tarde = !g.over && muyTarde(w); // the pouch shows at a glance what can no longer bloom
       s.className = 'semilla fam-' + V.familyOf(w) + (w === semillaElegida ? ' elegida' : '') + (g.vigorous[w] ? ' vigorosa' : '') + (tarde ? ' tarde' : '');
-      s.textContent = w;
+      {
+        const pw = document.createElement('span');
+        pw.className = 'palabra-semilla';
+        pw.textContent = w;
+        s.append(pw);
+      }
+      // what planting this seed is worth: a word the poem does not have yet adds
+      // one to the hoard; a word already there adds nothing (the economy is not
+      // touched, the copy still comes back)
+      {
+        const repetida = g.poem.includes(w);
+        const ap = document.createElement('span');
+        ap.className = 'aporte' + (repetida ? ' repetida' : '');
+        ap.textContent = repetida ? 'kept · +0' : 'new word · +1';
+        s.append(ap);
+      }
       { const tr = V.traits(w), est = bloomEstimate(w);
         s.dataset.rasgos = est.remaining + 'n \u00b7 thirst ' + tr.thirst + ' \u00b7 frost ' + tr.hardiness;
         s.setAttribute('aria-label', w + ', blooms in about ' + est.remaining + ' watered nights, thirst ' + (tr.thirst === 0 ? 'none' : tr.thirst === 1 ? 'normal' : 'high') + ', resists frost ' + tr.hardiness + (g.vigorous[w] ? ', vigorous' : '') + (tarde ? ', too late to bloom' : '')); }
@@ -1604,6 +1640,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
 
   let gotaReciente = null;
   let lamparaReciente = null;
+  let aporteCama = null; // the worth of the seed just planted, said once on its bed
   function clicCama(i) {
     if (g.over) return;
     const antes = fotoEstado();
@@ -1617,7 +1654,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         if (camaCongelada(i)) notice = 'this bed lies frozen from the frost — it thaws ' + (g.frozenBeds[i] === g.day ? 'tomorrow night' : 'the night after') + '; nothing takes root in it yet. no action spent.';
         else {
           const sembrada = semillaElegida;
+          const yaEstaba = g.poem.includes(sembrada);
           V.plantAt(g, i, sembrada); semillaElegida = g.pouch[0] || null; gastada = true;
+          aporteCama = { bed: i, txt: yaEstaba ? 'kept · +0' : 'new word · +1' };
           if (corrida) corrida.actions.push(['p', i, sembrada]);
           delete bloomEchoes[i]; delete witherEchoes[i]; delete graftEchoes[i]; // a fresh planting retires the echo
           if (semillaElegida) pista(semillaElegida); // keep the card on the selected seed

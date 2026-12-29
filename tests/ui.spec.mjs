@@ -27,7 +27,7 @@ test('at start, empty beds glow as targets and the coach names the first move', 
 
 test('one click on a glowing bed plants: glyph, word and log entry appear', async ({ page }) => {
   await begin(page);
-  const firstSeed = await page.locator('#semillas > .semilla').first().textContent();
+  const firstSeed = await page.locator('#semillas > .semilla .palabra-semilla').first().textContent();
   const bed = page.locator('#camas > .cama').first();
   await bed.click();
   await expect(bed.locator('.planta')).toBeVisible();
@@ -238,7 +238,7 @@ test('inspected planted word refreshes its remaining growth after dawn', async (
   await page.click('#noche');
   await expect(page.locator('#pista')).not.toContainText('1 more watered night');
   await expect(page.locator('#tesoro')).toContainText('ash');
-  const selected = await page.locator('.semilla.elegida').textContent();
+  const selected = await page.locator('.semilla.elegida .palabra-semilla').textContent();
   await expect(page.locator('#pista')).toContainText('«' + selected.trim() + '»');
 });
 
@@ -255,7 +255,7 @@ test('empty-garden advice distinguishes one late seed from an entirely late pouc
   await page.click('#comenzar');
   await expect(page.locator('#guia')).toContainText('pick another seed from the pouch');
   await expect(page.locator('#guia')).not.toContainText('any of these');
-  await page.locator('.semilla').filter({ hasText: /^lantern$/ }).click();
+  await page.locator('.semilla').filter({ has: page.locator('.palabra-semilla', { hasText: /^lantern$/ }) }).click();
   await expect(page.locator('.cama.objetivo')).toHaveCount(9);
   await expect(page.locator('#guia')).toContainText('plant «lantern»');
 });
@@ -264,7 +264,7 @@ test('beds and seeds work with keyboard and keep focus across redraws', async ({
   await begin(page, 'keyboard-garden');
   await expect(page.getByRole('button', { name: 'bed 1, empty', exact: true })).toBeFocused();
   const seed = page.locator('.semilla').nth(1);
-  const word = (await seed.textContent()).trim();
+  const word = (await seed.locator('.palabra-semilla').textContent()).trim();
   await seed.focus();
   await page.keyboard.press('Enter');
   await expect(seed).toBeFocused();
@@ -1398,7 +1398,7 @@ test('each seed in the pouch shows its nights to bloom, thirst and frost shield 
   expect(n).toBeGreaterThan(2);
   for (let i = 0; i < n; i++) {
     const s = seeds.nth(i);
-    const word = (await s.textContent()).trim();
+    const word = (await s.locator('.palabra-semilla').textContent()).trim();
     const marks = await s.getAttribute('data-rasgos');
     expect(marks).toMatch(/^\d+n \u00b7 thirst [0-2] \u00b7 frost [0-3]$/);
     // name plus state: the accessible name starts with the word and says the same things the marks do
