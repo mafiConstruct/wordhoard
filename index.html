@@ -998,7 +998,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const valorHoard = () => {
       const kept = [...new Set(g.poem)];
       const bornHere = new Set((g.bloomRecords || []).filter(r => r.grafted).map(r => r.word));
-      return kept.length + 2 * kept.filter(w => bornHere.has(w)).length;
+      // el mismo número que imprime el deshielo: palabras distintas, más dos por
+      // cada palabra nacida y dos por cada verso cerrado
+      return kept.length + 2 * kept.filter(w => bornHere.has(w)).length + 2 * V.closedVerseCount(g);
     };
     const lineaHoard = () => {
       const v = valorHoard();
