@@ -1640,12 +1640,54 @@ test('a plant names its theme before it blooms, and the verse shows it', async (
   // frost line, the born line and the closing line say so instead
   expect(tags.length).toBeGreaterThan(1);
   for (const t of tags) {
-    const ok = kinds.some(k => t.startsWith(k)) || themes.some(th => t.startsWith(th + ' · '));
+    // a closed verse names only its theme, the way the thaw reads it; the open
+    // one adds how much of its 16 letters is left
+    const ok = kinds.some(k => t.startsWith(k)) || themes.some(th => t === th || t.startsWith(th + ' · '));
     expect(ok, 'unexpected line tag: ' + t).toBe(true);
   }
   // and while actions remain, the verse still to be filled shows its budget
   // the budget line sits under the verses, fixed, and never scrolls with them
   await expect(page.locator('#presupuesto-texto')).toHaveText(/^(\d+ of 16 letters|next verse · 0 of 16 letters)$/);
+});
+
+test('the strip reads a closed verse by its theme and only the open one keeps its budget', async ({ page }) => {
+  // declared fixture: six bloomed words that fill two verses and leave one
+  // half-built, so the strip shows four lines at once
+  await page.setViewportSize({ width: 1152, height: 720 });
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const state = original('strip-read');
+      const ws = ['kettle', 'lantern', 'ember', 'acorn', 'crow', 'husk'];
+      state.poem = ws.slice();
+      state.bloomed = ws.length;
+      state.bloomRecords = ws.map(w => ({ word: w, grafted: false }));
+      return state;
+    };
+  });
+  await page.click('#comenzar');
+  const lineas = page.locator('#poema-en-curso .linea');
+  await expect(lineas).toHaveCount(4);
+  const tags = await page.locator('#poema-en-curso .tema-verso').evaluateAll(els => els.map(e => e.textContent.trim()));
+  // the closed verses read like the thaw: the theme and nothing else
+  expect(tags[0]).toBe('flame');
+  expect(tags[1]).toBe('flame · leaf · loam');
+  // the verse that can still take words keeps its count, and only that one
+  expect(tags[2]).toMatch(/ · \d+\/16$/);
+  expect(tags.filter(x => /\/16/.test(x))).toHaveLength(1);
+  expect(tags[3]).toBe('closing');
+  // the fixed line under the strip still carries the same number
+  await expect(page.locator('#presupuesto-texto')).toHaveText('4 of 16 letters');
+  // and the strip keeps its four whole rows, so nothing below it moves
+  const geo = await page.evaluate(() => ({
+    poema: Math.round(document.querySelector('#poema-en-curso').getBoundingClientRect().height),
+    franja: Math.round(document.querySelector('#caja-poema').getBoundingClientRect().height),
+    acc: Math.round(document.querySelector('#caja-acciones').getBoundingClientRect().top),
+  }));
+  expect(geo.poema).toBe(92);
+  expect(geo.franja).toBeLessThanOrEqual(140);
+  expect(geo.acc).toBe(252);
 });
 
 test('the line that names the dead is tagged lost, at the thaw and in the strip', async ({ page }) => {
@@ -2151,6 +2193,9 @@ test('the poem strip keeps its tallest height, so nothing below it moves', async
     return o;
   };
   await page.goto('/index.html');
+  // the same seed in both halves: the header prints it, and a longer code
+  // would wrap the line and move everything under it
+  await page.fill('#entrada-siembra', 'strip-fixture');
   await page.click('#comenzar');
   await expect(page.locator('#app')).toBeVisible();
   await page.waitForTimeout(250); // the intro fade has settled

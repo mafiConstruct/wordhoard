@@ -484,7 +484,8 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   main { flex: 1 1 auto; min-height: 0; }
   #camas { grid-template-rows: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
     min-height: 0; align-self: stretch; }
-  #lateral { min-height: 0; overflow-y: auto; }
+  #lateral { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  #lateral::-webkit-scrollbar { width: 0; height: 0; }
   #lateral > * { flex: 0 0 auto; }
   .cama { min-height: 0; overflow: hidden; padding: 4px; }
   .cama .planta { width: min(116px, 90%); height: 72px; margin-bottom: 0; }
@@ -998,25 +999,31 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       const rec = (g.bloomRecords || []).find(r => r.word === w);
       return rec && rec.theme ? rec.theme : V.themeOf(w, g);
     };
-    let lastBudget = 0;
-    let lastWords = 0;
-    const html = lines.map(l => {
+    const info = lines.map(l => {
       const ws = wordsOf(l);
       const themes = [...new Set(ws.map(themeOfWord))];
       const one = ws.length && themes.length === 1 ? themes[0] : null;
       const plain = !!(one && ws.length && l !== hero && !/child of|never heard before|winter keeps/.test(l));
-      const letters = ws.join('').length;
-      if (plain) { lastBudget = letters; lastWords = ws.length; }
+      return { l, one, plain, letters: ws.join('').length, words: ws.length };
+    });
+    // the verse that can still take words is the last one: only it shows how
+    // much of its 16 letters is left, the way the thaw reads a finished poem
+    const lastPlain = info.map(x => x.plain).lastIndexOf(true);
+    let lastBudget = 0;
+    let lastWords = 0;
+    if (lastPlain >= 0) { lastBudget = info[lastPlain].letters; lastWords = info[lastPlain].words; }
+    const openVerse = lastWords < 3 && lastBudget < 16;
+    const html = info.map((x, i) => {
       // only a verse line carries a theme; the frost line, the born line and the
       // closing line name themselves instead of borrowing a theme
-      const rotulo = rotuloDeVerso(l, g);
-      const tag = plain ? '<span class="tema-verso">' + one + ' · ' + letters + '/16</span>'
+      const rotulo = rotuloDeVerso(x.l, g);
+      const tag = x.plain
+        ? '<span class="tema-verso">' + x.one + (i === lastPlain && openVerse && !g.over ? ' · ' + x.letters + '/16' : '') + '</span>'
         : (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '');
-      return '<div class="linea">' + tag + '<div class="verso' + (l === hero ? ' verso-helada' : '') + '">' + l + '</div></div>';
+      return '<div class="linea">' + tag + '<div class="verso' + (x.l === hero ? ' verso-helada' : '') + '">' + x.l + '</div></div>';
     }).join('');
     // the budget is a fixed line under the verses: it never scrolls with them,
     // so the number the player is watching is always in the same place
-    const openVerse = lastWords < 3 && lastBudget < 16;
     const abierto = !g.over && g.actions > 0;
     fijarPresupuesto(abierto ? (openVerse ? lastBudget + ' of 16 letters' : 'next verse · 0 of 16 letters') : '');
     // the scroll always opens on the first line, and the fade appears only when
