@@ -3025,7 +3025,8 @@ test('with a working clipboard the poem is copied and no box opens', async ({ pa
       s.poem = ['fire', 'clod', 'moss', 'fire']; s.bloomed = 4;
       return s;
     };
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } });
+    window.__copiado = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copiado = t; } } });
   });
   await page.fill('#entrada-siembra', 'seed-2xk5l0');
   await page.click('#comenzar');
@@ -3034,6 +3035,10 @@ test('with a working clipboard the poem is copied and no box opens', async ({ pa
   await page.click('#copiar-poema');
   await expect(page.locator('#copiar-poema')).toHaveText('copied — it\'s yours');
   await expect(page.locator('#poema-caja')).toBeHidden();
+  // lo que se copió es el poema entero, no un aviso
+  const copiado = await page.evaluate(() => window.__copiado);
+  expect(copiado).toContain('«fire», «clod»');
+  expect(copiado).toMatch(/seed: seed-2xk5l0 — WORDHOARD$/);
 });
 
 test('the poem box fits a 390 px phone without sideways scroll', async ({ page }) => {
@@ -3043,6 +3048,87 @@ test('the poem box fits a 390 px phone without sideways scroll', async ({ page }
   const m = await page.evaluate(() => {
     const caja = document.getElementById('poema-caja');
     const t = document.getElementById('poema-texto');
+    return { documento: document.documentElement.scrollWidth - window.innerWidth, dentro: caja.getBoundingClientRect().right <= window.innerWidth + 1, ancho: Math.round(t.getBoundingClientRect().width) };
+  });
+  expect(m.documento).toBeLessThanOrEqual(0);
+  expect(m.dentro).toBe(true);
+  expect(m.ancho).toBeGreaterThan(200);
+});
+
+// ── salto 15: el libro de inviernos ────────────────────────────────────────
+const ESTANTE_LIBRO = [
+  { code: 'seed-aaa111', at: '2026-12-29T07:19:00.000Z', local: 'Dec 29, 2026, 07:19 AM', title: 'Just enough', name: 'kettle and verb', metric: 2, value: 6, bloomed: 3, grafts: 0, lines: ['«brand», «torch»', '«kettle and verb»', '«salt» took a hard bite from the frost and lived.', 'the frost came 8 nights; this is what was answered.', 'winter keeps «eddy», and 4 names more.'] },
+  { code: 'seed-bbb222', at: '2026-12-28T07:00:00.000Z', local: 'Dec 28, 2026, 07:00 AM', title: 'A quiet thaw', name: 'the grey flock winter', metric: 2, value: 19, bloomed: 7, grafts: 1, lines: ['«fire», «clod»', 'the hoard sings.'] },
+  { code: 'seed-ccc333', at: '2026-12-27T07:00:00.000Z', local: 'Dec 27, 2026, 07:00 AM', title: 'Only the names of the dead', metric: 2, value: 0, bloomed: 0, grafts: 0, lines: [] },
+];
+
+async function estanteConLibro(page, bloquear) {
+  await page.goto('/index.html');
+  await page.evaluate(({ estante }) => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify(estante));
+  }, { estante: ESTANTE_LIBRO });
+  await page.reload();
+  if (bloquear) {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('blocked'); } } });
+      document.execCommand = () => false;
+    });
+  }
+}
+
+test('the book of winters reads every winter, newest first', async ({ page }) => {
+  await estanteConLibro(page, true);
+  const boton = page.locator('#estante .estante-libro');
+  await expect(boton).toBeVisible();
+  await expect(boton).toHaveText('the book of winters');
+  await boton.click();
+  const libro = await page.inputValue('#estante .estante-libro-texto');
+  const bloques = libro.split('\n\n');
+  expect(bloques).toHaveLength(3);
+  expect(bloques[0]).toContain('«kettle and verb»');
+  expect(bloques[1]).toContain('«the grey flock winter»');
+  expect(bloques[2]).toContain('seed-ccc333'); // sin nombre, el código
+  // nombre, fecha, título, valor y versos de cada invierno
+  expect(bloques[0]).toContain('Dec 29, 2026, 07:19 AM · Just enough · value 6');
+  expect(bloques[0]).toContain('winter keeps «eddy», and 4 names more.');
+  expect(bloques[1]).toContain('Dec 28, 2026, 07:00 AM · A quiet thaw · value 19');
+  expect(bloques[1]).toContain('the hoard sings.');
+  expect(bloques[2]).toContain('Dec 27, 2026, 07:00 AM · Only the names of the dead · value 0');
+});
+
+test('the book lands in the box with select all when the clipboard is blocked', async ({ page }) => {
+  await estanteConLibro(page, true);
+  await page.click('#estante .estante-libro');
+  await expect(page.locator('#estante .estante-libro-caja')).toBeVisible();
+  await expect(page.locator('#estante .estante-libro')).toHaveText('copy failed — the book is here to take by hand');
+  const libro = await page.inputValue('#estante .estante-libro-texto');
+  expect(libro.split('\n\n')).toHaveLength(3);
+  await page.click('#estante .estante-libro-todo');
+  const sel = await page.evaluate(() => { const t = document.querySelector('#estante .estante-libro-texto'); return { a: t.selectionStart, b: t.selectionEnd, largo: t.value.length }; });
+  expect(sel.a).toBe(0);
+  expect(sel.b).toBe(sel.largo);
+});
+
+test('the transfer text still is the shelf JSON', async ({ page }) => {
+  await estanteConLibro(page, false);
+  await page.evaluate(() => { window.__cop = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__cop = t; } } }); });
+  await page.click('#estante .estante-copiar');
+  await page.waitForTimeout(300);
+  const json = await page.evaluate(() => window.__cop);
+  expect(json.startsWith('WORDHOARD-SHELF-1\n')).toBe(true);
+  const lista = JSON.parse(json.split('\n')[1]);
+  expect(lista).toHaveLength(3);
+  expect(lista[0].code).toBe('seed-aaa111');
+  expect(lista[0].name).toBe('kettle and verb');
+});
+
+test('the book box fits a 390 px phone without sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await estanteConLibro(page, true);
+  await page.click('#estante .estante-libro');
+  const m = await page.evaluate(() => {
+    const caja = document.querySelector('#estante .estante-libro-caja');
+    const t = document.querySelector('#estante .estante-libro-texto');
     return { documento: document.documentElement.scrollWidth - window.innerWidth, dentro: caja.getBoundingClientRect().right <= window.innerWidth + 1, ancho: Math.round(t.getBoundingClientRect().width) };
   });
   expect(m.documento).toBeLessThanOrEqual(0);
