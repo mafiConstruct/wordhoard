@@ -2125,8 +2125,9 @@ test('a word that comes back is counted above the verses, once per thaw', async 
   });
   await page.reload();
   const filas = page.locator('#estante .deshielo');
+  const poemas = page.locator('#estante .poema-toggle');
   await expect(filas).toHaveCount(4);
-  await filas.nth(0).click();
+  await poemas.nth(0).click();
   const poema = page.locator('#estante .poema-leido').nth(0);
   await expect(poema).toBeVisible();
   // the count sits on its own line above the verses: ember is in all three
@@ -2139,12 +2140,12 @@ test('a word that comes back is counted above the verses, once per thaw', async 
   await expect(poema.locator('.verso .vuelve')).toHaveCount(0);
   await expect(poema.locator('.verso')).not.toContainText(['thaws']);
   // the second thaw counts ember only: dew comes back once and carries nothing
-  await filas.nth(1).click();
+  await poemas.nth(1).click();
   const segundo = page.locator('#estante .poema-leido').nth(1);
   await expect(segundo.locator('.kept-before')).toHaveText('kept before: «ember» · 3 thaws');
   await expect(segundo.locator('.verso')).toHaveText(['«ember», «dew»']);
   // a thaw where no word comes back carries no line at all
-  await filas.nth(3).click();
+  await poemas.nth(3).click();
   const cuarto = page.locator('#estante .poema-leido').nth(3);
   await expect(cuarto.locator('.verso').first()).toHaveText('«moss», «fern»');
   await expect(cuarto.locator('.kept-before')).toHaveCount(0);
@@ -2528,3 +2529,88 @@ test('the thaw carries exactly one bloomed word into the next winter', async ({ 
   await page.locator('#camas .cama').first().click();
   await expect(page.locator('#camas .cama').first().locator('.palabra')).toHaveText('lantern');
 });
+
+// ── salto 8: el estante jugable ────────────────────────────────────────────
+test('a shelf entry shows its value and its seed, and playing it starts that winter', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'seed-uno', at: '2026-12-28T10:00:00.000Z', local: '28 Dec', title: 'uno', metric: 2, value: 7, bloomed: 2, grafts: 0, lines: ['a line', 'b line'] },
+    ]));
+  });
+  await page.reload();
+  const fila = page.locator('#estante .deshielo').first();
+  await expect(fila).toContainText('seed-uno');
+  await expect(fila).toContainText('value 7');
+  const antes = await page.evaluate(() => localStorage.getItem('wordhoard.thaws'));
+  await fila.click();
+  await expect(page.locator('#pantalla-inicio')).toHaveClass(/escondido/);
+  await expect(page.locator('#app header')).toContainText('seed-uno');
+  await expect(page.locator('#entrada-siembra')).toHaveValue('seed-uno');
+  // the shelf is untouched by playing from it
+  expect(await page.evaluate(() => localStorage.getItem('wordhoard.thaws'))).toBe(antes);
+});
+
+test('a shelf winter starts the same garden as typing its seed', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'seed-uno', at: '2026-12-28T10:00:00.000Z', local: '28 Dec', title: 'uno', metric: 2, value: 7, bloomed: 2, grafts: 0, lines: ['a line', 'b line'] },
+    ]));
+  });
+  await page.reload();
+  await page.locator('#estante .deshielo').first().click();
+  const desdeEstante = {
+    cabecera: await page.locator('#app header .datos').innerText(),
+    morral: await page.locator('#semillas .semilla').allInnerTexts(),
+  };
+  await page.reload();
+  await page.fill('#entrada-siembra', 'seed-uno');
+  await page.click('#comenzar');
+  const aMano = {
+    cabecera: await page.locator('#app header .datos').innerText(),
+    morral: await page.locator('#semillas .semilla').allInnerTexts(),
+  };
+  expect(desdeEstante.morral).toEqual(aMano.morral);
+  expect(desdeEstante.cabecera).toEqual(aMano.cabecera);
+});
+
+test('a shelf entry without a seed code shows but cannot be played', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: '', at: '', local: 'old', title: 'vieja', metric: 2, value: 2, bloomed: 1, grafts: 0, lines: ['x line', 'y line'] },
+    ]));
+  });
+  await page.reload();
+  const fila = page.locator('#estante .deshielo').first();
+  await expect(fila).toBeVisible();
+  await expect(fila).toBeDisabled();
+  await expect(fila).toContainText('no seed code');
+  await expect(fila).toHaveAttribute('aria-label', /cannot be played/);
+});
+
+test('the best thaw never falls off the shelf when it fills', async ({ page }) => {
+  const mk = (code, value) => ({ code, at: '', local: 'x', title: code, metric: 2, value, bloomed: 1, grafts: 0, lines: ['a line', 'b line'] });
+  const lleno = [];
+  for (let i = 0; i < 51; i++) lleno.push(mk('seed-' + i, 3 + (i % 4)));
+  lleno[lleno.length - 1].value = 40; // el más viejo es el mejor
+  const texto = 'WORDHOARD-SHELF-1\n' + JSON.stringify(lleno);
+  await page.goto('/index.html');
+  await page.evaluate(lista => localStorage.setItem('wordhoard.thaws', JSON.stringify(lista)), lleno.slice(0, 50));
+  await page.reload();
+  // importar un estante lleno mete la entrada 50: tiene que sacar la más vieja
+  // que no sea la mejor, y la mejor se queda
+  await page.click('#estante .estante-traer');
+  await page.fill('#estante .estante-texto', texto);
+  await page.click('#estante .estante-restaurar');
+  await page.waitForTimeout(200);
+  const estado = await page.evaluate(() => {
+    const l = JSON.parse(localStorage.getItem('wordhoard.thaws'));
+    return { largo: l.length, mejor: l.some(e => e.value === 40), segundoViejo: l.some(e => e.code === 'seed-49') };
+  });
+  expect(estado.largo).toBe(50);
+  expect(estado.mejor).toBe(true);
+  expect(estado.segundoViejo).toBe(false);
+});
+

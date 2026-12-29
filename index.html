@@ -428,6 +428,14 @@ header .datos #codigo { white-space: nowrap; }
 #estante-final .estante-cuerpo { margin-top: 8px; }
 #estante-final .estante-cuerpo[hidden], #estante-final .estante-pegar[hidden], #estante-final .estante-aviso[hidden],
 #estante-final .estante-transfer[hidden], #fila-mas[hidden], #estante .estante-pegar[hidden] { display: none !important; }
+#estante .entrada, #estante-final .entrada { display: flex; gap: 6px; align-items: stretch; }
+#estante .entrada .deshielo, #estante-final .entrada .deshielo { flex: 1 1 auto; min-width: 0; }
+#estante .deshielo .valor, #estante-final .deshielo .valor { color: #86b58a; white-space: nowrap; }
+#estante .deshielo:disabled, #estante-final .deshielo:disabled { color: #7a7264; cursor: default; }
+#estante .poema-toggle, #estante-final .poema-toggle { flex: 0 0 auto; font-size: 11px; letter-spacing: .04em;
+  background: transparent; border: 1px solid var(--line); color: #9cc8a0; border-radius: 3px; padding: 0 8px; cursor: pointer; }
+#estante .poema-toggle:hover, #estante .poema-toggle:focus-visible,
+#estante-final .poema-toggle:hover, #estante-final .poema-toggle:focus-visible { color: var(--bright); border-color: #86b58a; }
 #estante .deshielo, #estante-final .deshielo { display: flex; gap: 10px; align-items: baseline; width: 100%; text-align: left;
   background: rgba(168,230,163,.06); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
   color: #cfe6cf; font: inherit; font-size: 12px; cursor: pointer; }
@@ -2401,8 +2409,21 @@ function guardarDeshielo(e) {
       hero: e.hero || null,
       lines: e.lines.slice(),
     });
-    localStorage.setItem(ESTANTE_KEY, JSON.stringify(list.slice(0, ESTANTE_MAX)));
+    localStorage.setItem(ESTANTE_KEY, JSON.stringify(recortarEstante(list)));
   } catch (_) {}
+}
+// the best winter never falls off the shelf: when the list is full, the oldest
+// entry that is not the best value goes, not simply the oldest
+function recortarEstante(list) {
+  while (list.length > ESTANTE_MAX) {
+    let mejor = 0;
+    list.forEach((e, i) => { if ((e.value || 0) > (list[mejor].value || 0)) mejor = i; });
+    let fuera = -1;
+    for (let i = list.length - 1; i >= 0; i--) { if (i !== mejor) { fuera = i; break; } }
+    if (fuera < 0) break;
+    list.splice(fuera, 1);
+  }
+  return list;
 }
 // a shelf that can travel: the entries as one block of text, and the same block
 // read back. Reading never runs anything and never inserts markup: every field is
@@ -2461,7 +2482,7 @@ function restaurarEstante(raw) {
     added++;
   });
   list.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
-  try { localStorage.setItem(ESTANTE_KEY, JSON.stringify(list.slice(0, ESTANTE_MAX))); } catch (_) {}
+  try { localStorage.setItem(ESTANTE_KEY, JSON.stringify(recortarEstante(list))); } catch (_) {}
   pintarEstante();
   pintarHistorialSemilla();
   pintarSaludoEstante();
@@ -2523,9 +2544,22 @@ function palabrasQueVuelven(e, entries) {
   return out;
 }
 
+// a shelf you can play: an entry with a seed code starts that winter again
+function jugarDesdeEstante(e) {
+  const code = (e && typeof e.code === 'string' ? e.code : '').trim();
+  if (!code) return;
+  const campo = document.getElementById('entrada-siembra');
+  if (campo) campo.value = code;
+  estanteAviso = '';
+  empezar(code);
+}
 function pintarEstante() {
   const entries = leerEstante();
   const hay = estanteDisponible();
+  // starting a winter from the shelf throws away an unfinished one: say it here,
+  // in the shelf itself, never in a browser dialog
+  let enCurso = false;
+  try { enCurso = hay && !!leerCorrida(); } catch (_) { enCurso = false; }
   ['estante', 'estante-final'].forEach(id => {
     const caja = document.getElementById(id);
     if (!caja) return;
@@ -2539,16 +2573,35 @@ function pintarEstante() {
     cuenta.textContent = entries.length === 0 ? 'no thaws kept yet'
       : entries.length === 1 ? '1 thaw kept' : entries.length + ' thaws kept';
     // a restore message stays until the next shelf action, not for a few seconds
-    aviso.textContent = hay ? estanteAviso : 'this browser keeps no shelf (private mode or a file opened from disk); the game still plays.';
-    aviso.hidden = hay ? !estanteAviso : false;
+    const avisoTexto = hay
+      ? (estanteAviso || (enCurso ? 'starting a winter from the shelf discards your unfinished one' : ''))
+      : 'this browser keeps no shelf (private mode or a file opened from disk); the game still plays.';
+    aviso.textContent = avisoTexto;
+    aviso.hidden = !avisoTexto;
     lista.innerHTML = '';
     entries.forEach((e, i) => {
+      const fila = document.createElement('div');
+      fila.className = 'entrada';
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'deshielo';
-      b.setAttribute('aria-expanded', 'false');
       const fecha = e.local || (e.at ? new Date(e.at).toLocaleDateString() : '');
-      b.innerHTML = '<span class="fecha">' + escapar(fecha) + '</span><span class="semilla">' + escapar(e.code) + '</span><span class="titulo">' + escapar(e.title) + '</span>';
+      const code = typeof e.code === 'string' ? e.code : '';
+      const jugable = !!code.trim();
+      // an entry without a code still shows, it just cannot be played
+      b.disabled = !jugable;
+      b.dataset.code = code;
+      b.innerHTML = '<span class="fecha">' + escapar(fecha) + '</span><span class="semilla">' + escapar(code || 'no seed code') + '</span><span class="valor">value ' + (e.value || 0) + '</span><span class="titulo">' + escapar(e.title) + '</span>';
+      b.setAttribute('aria-label', (jugable ? 'play this winter again: seed ' + code : 'no seed code, cannot be played') +
+        ', ' + (e.value || 0) + ' hoard value, ' + escapar(e.title) +
+        (enCurso ? ' · starting here discards your unfinished winter' : ''));
+      b.onclick = () => { if (jugable) jugarDesdeEstante(e); };
+      const ver = document.createElement('button');
+      ver.type = 'button';
+      ver.className = 'poema-toggle';
+      ver.textContent = 'poem';
+      ver.setAttribute('aria-expanded', 'false');
+      ver.setAttribute('aria-label', 'read the poem of this winter');
       const poem = document.createElement('div');
       poem.className = 'poema-leido';
       poem.hidden = true;
@@ -2569,12 +2622,13 @@ function pintarEstante() {
       } else {
         poem.append(clave, versos);
       }
-      b.onclick = () => {
+      ver.onclick = () => {
         const open = poem.hidden;
         poem.hidden = !open;
-        b.setAttribute('aria-expanded', String(open));
+        ver.setAttribute('aria-expanded', String(open));
       };
-      lista.append(b, poem);
+      fila.append(b, ver);
+      lista.append(fila, poem);
     });
     lista.hidden = entries.length === 0;
     lista.classList.toggle('cortada', lista.scrollHeight > lista.clientHeight + 1);
