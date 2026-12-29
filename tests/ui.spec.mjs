@@ -2907,30 +2907,16 @@ test('an old shelf without a name keeps the seed code in the pouch', async ({ pa
 });
 
 test('the thaw note marks the word from the winter name', async ({ page }) => {
-  // el estante tiene que estar antes de que el deshielo escriba la nota
-  await page.goto('/index.html');
-  await page.evaluate(() => {
-    localStorage.setItem('wordhoard.thaws', JSON.stringify([
-      { code: 'seed-2xk5l0', at: '2026-12-29T07:00:00.000Z', local: 'Dec 29, 2026, 07:00 AM', title: 'The hoard sings', name: 'the grey flock winter', metric: 2, value: 21, bloomed: 4, grafts: 0, lines: ['a', 'b'] },
-    ]));
-    const original = VERBO.newGame;
-    VERBO.newGame = code => {
-      const s = original(code || 'seed-2xk5l0');
-      s.pouch = ['lantern', 'lantern', 'crow', 'crow', 'moss'];
-      s.sky = new Array(14).fill(0); s.forecast = 0;
-      s.poem = ['fire', 'clod', 'moss', 'fire']; s.bloomed = 4;
-      return s;
-    };
-  });
-  await page.fill('#entrada-siembra', 'seed-2xk5l0');
-  await page.click('#comenzar');
-  for (let n = 0; n < 14; n++) { await page.click('#noche'); await page.waitForTimeout(40); }
-  await expect(page.locator('#llevar-nota')).toHaveText('it goes first in the next pouch, marked from «the grey flock winter».');
+  // sin nada en el estante: el nombre sale del invierno que se está cerrando
+  await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
+  await expect(page.locator('#llevar-nota')).toHaveText('it goes first in the next pouch, marked from «fire and clod».');
 });
 
-test('the thaw note falls back to the seed code without a name', async ({ page }) => {
+test('the thaw note follows the name the player writes', async ({ page }) => {
   await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
-  await expect(page.locator('#llevar-nota')).toContainText('marked from the winter of seed-');
+  await page.fill('#final-nombre-campo', 'the grey flock winter');
+  await page.locator('#final-nombre-campo').blur();
+  await expect(page.locator('#llevar-nota')).toHaveText('it goes first in the next pouch, marked from «the grey flock winter».');
 });
 
 test('copy the poem puts the winter name in front of the seed and keeps the seed', async ({ page, context }) => {
