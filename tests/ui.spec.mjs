@@ -1713,6 +1713,54 @@ test('a verse that shares two themes still shows its budget while it can grow', 
   await expect(page.locator('#presupuesto-texto')).toHaveText('12 of 16 letters');
 });
 
+test('on a phone the strip stacks in one column and stays inside its box', async ({ page }) => {
+  // declared fixture: four lines, so the strip has more than the two rows it shows
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const state = original('strip-phone');
+      const ws = ['kettle', 'lantern', 'ember', 'acorn', 'crow', 'husk'];
+      state.poem = ws.slice();
+      state.bloomed = ws.length;
+      state.bloomRecords = ws.map(w => ({ word: w, grafted: false }));
+      return state;
+    };
+  });
+  await page.click('#comenzar');
+  const geo = await page.evaluate(() => {
+    const caja = document.querySelector('#caja-poema');
+    const poema = document.querySelector('#poema-en-curso');
+    const pres = document.querySelector('#presupuesto-verso');
+    const izq = document.querySelector('#presupuesto-texto');
+    const der = document.querySelector('#hoard-linea');
+    const c = caja.getBoundingClientRect();
+    const dentro = e => { const b = e.getBoundingClientRect(); return b.left >= c.left - 0.5 && b.right <= c.right + 0.5; };
+    const primera = poema.querySelector('.linea').getBoundingClientRect();
+    const p = poema.getBoundingClientRect();
+    return {
+      franja: { sw: caja.scrollWidth, cw: caja.clientWidth },
+      poema: { sw: poema.scrollWidth, cw: poema.clientWidth, h: poema.clientHeight, top: poema.scrollTop },
+      dentro: dentro(poema) && dentro(pres) && dentro(izq) && dentro(der),
+      izq: izq.textContent, der: der.textContent,
+      izqCortado: izq.scrollWidth > izq.clientWidth + 1,
+      derCortado: der.scrollWidth > der.clientWidth + 1,
+      primeraCabe: primera.bottom <= p.bottom + 0.5,
+    };
+  });
+  expect(geo.franja.sw).toBe(geo.franja.cw); // nothing runs off the strip
+  expect(geo.poema.sw).toBe(geo.poema.cw); // and nothing runs off the poem either
+  expect(geo.poema.h).toBe(46); // the two rows the phone shows
+  expect(geo.poema.top).toBe(0); // the strip opens on the first line
+  expect(geo.dentro).toBe(true);
+  expect(geo.izq).toMatch(/^\d+ of 16 letters$/);
+  expect(geo.der).toMatch(/^the hoard · value \d+/);
+  expect(geo.izqCortado).toBe(false);
+  expect(geo.derCortado).toBe(false);
+  expect(geo.primeraCabe).toBe(true);
+});
+
 test('the line that names the dead is tagged lost, at the thaw and in the strip', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(() => {

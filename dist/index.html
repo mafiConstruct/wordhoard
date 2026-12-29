@@ -474,6 +474,19 @@ header .datos #codigo { white-space: nowrap; }
 button.modo-auto { animation: cue-modo 1.5s ease-out; }
 @keyframes cue-modo { from { box-shadow: 0 0 0 4px #e8c872aa; } to { box-shadow: 0 0 0 4px #e8c87200; } }
 @media (prefers-reduced-motion: reduce) { button.modo-auto { animation: none; } }
+/* === the strip stacks on a phone === */
+/* two columns gave the title 274 of 340 px, so the poem and the budget ran off
+   the screen: one column, the poem at full width, the line under it */
+@media (max-width: 760px) {
+  #caja-poema.franja-poema { display: flex; flex-direction: column; align-items: stretch; row-gap: 4px; }
+  #caja-poema .franja-titulo { white-space: normal; }
+  #caja-poema .poema-caja { width: 100%; }
+  #caja-poema .poema { height: 46px; }
+  #caja-poema .presupuesto { width: 100%; padding-top: 0; }
+  /* a theme tag and a verse that cannot share 312px wrap instead of being cut */
+  #caja-poema .linea { flex-wrap: wrap; row-gap: 0; }
+  #caja-poema .tema-verso { min-width: 0; }
+}
 /* === the garden fits one screen === */
 /* three equal rows, so the whole 3x3 board stands next to the actions and a
    bed with news never grows its row: what a bed cannot say in one line waits
