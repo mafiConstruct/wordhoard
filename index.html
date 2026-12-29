@@ -999,16 +999,18 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       const rec = (g.bloomRecords || []).find(r => r.word === w);
       return rec && rec.theme ? rec.theme : V.themeOf(w, g);
     };
+    // a verse is a line that is nothing but quoted words: the frost line, the
+    // born line, the closing line and the lost line name themselves instead
+    const esVerso = l => /^«[^»]+»(?:, «[^»]+»)*$/.test(l);
     const info = lines.map(l => {
       const ws = wordsOf(l);
       const themes = [...new Set(ws.map(themeOfWord))];
       const one = ws.length && themes.length === 1 ? themes[0] : null;
-      const plain = !!(one && ws.length && l !== hero && !/child of|never heard before|winter keeps/.test(l));
-      return { l, one, plain, letters: ws.join('').length, words: ws.length };
+      return { l, one, themes, verso: esVerso(l), letters: ws.join('').length, words: ws.length };
     });
     // the verse that can still take words is the last one: only it shows how
     // much of its 16 letters is left, the way the thaw reads a finished poem
-    const lastPlain = info.map(x => x.plain).lastIndexOf(true);
+    const lastPlain = info.map(x => x.verso).lastIndexOf(true);
     let lastBudget = 0;
     let lastWords = 0;
     if (lastPlain >= 0) { lastBudget = info[lastPlain].letters; lastWords = info[lastPlain].words; }
@@ -1017,8 +1019,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       // only a verse line carries a theme; the frost line, the born line and the
       // closing line name themselves instead of borrowing a theme
       const rotulo = rotuloDeVerso(x.l, g);
-      const tag = x.plain
-        ? '<span class="tema-verso">' + x.one + (i === lastPlain && openVerse && !g.over ? ' · ' + x.letters + '/16' : '') + '</span>'
+      const rotuloVerso = x.one || x.themes.join(' · ');
+      const tag = x.verso
+        ? '<span class="tema-verso">' + rotuloVerso + (i === lastPlain && openVerse && !g.over ? ' · ' + x.letters + '/16' : '') + '</span>'
         : (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '');
       return '<div class="linea">' + tag + '<div class="verso' + (x.l === hero ? ' verso-helada' : '') + '">' + x.l + '</div></div>';
     }).join('');

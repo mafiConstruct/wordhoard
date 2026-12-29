@@ -1690,6 +1690,29 @@ test('the strip reads a closed verse by its theme and only the open one keeps it
   expect(geo.acc).toBe(252);
 });
 
+test('a verse that shares two themes still shows its budget while it can grow', async ({ page }) => {
+  // declared fixture: the open verse holds two themes and 12 letters
+  await page.setViewportSize({ width: 1152, height: 720 });
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const state = original('strip-mixed');
+      const ws = ['kettle', 'lantern', 'ember', 'acorn'];
+      state.poem = ws.slice();
+      state.bloomed = ws.length;
+      state.bloomRecords = ws.map(w => ({ word: w, grafted: false }));
+      return state;
+    };
+  });
+  await page.click('#comenzar');
+  const tags = await page.locator('#poema-en-curso .tema-verso').evaluateAll(els => els.map(e => e.textContent.trim()));
+  expect(tags[0]).toBe('flame');
+  expect(tags[1]).toBe('flame · leaf · 12/16');
+  expect(tags.filter(x => /\/16/.test(x))).toHaveLength(1);
+  await expect(page.locator('#presupuesto-texto')).toHaveText('12 of 16 letters');
+});
+
 test('the line that names the dead is tagged lost, at the thaw and in the strip', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(() => {
