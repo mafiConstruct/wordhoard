@@ -374,6 +374,7 @@ header .datos #codigo { white-space: nowrap; }
   justify-content: space-between; gap: 2px 12px; font-size: 10px; letter-spacing: .12em;
   text-transform: uppercase; color: #8fbf8f; padding-top: 4px; }
 #caja-poema #presupuesto-texto, #caja-poema #hoard-linea { white-space: nowrap; }
+#caja-poema #bonus-linea { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 #caja-poema #hoard-linea { margin-left: auto; }
 /* the poem scrolls with the fade as its only hint: no native bar over the text */
 #caja-poema .poema { scrollbar-width: none; }
@@ -552,6 +553,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
          hoard is worth on the right, both live and never inside the scroll -->
     <div class="presupuesto" id="presupuesto-verso" hidden>
       <span id="presupuesto-texto"></span>
+      <span id="bonus-linea" hidden></span>
       <span id="hoard-linea"></span>
     </div>
   </div>
@@ -1000,15 +1002,17 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     };
     const lineaHoard = () => {
       const v = valorHoard();
-      return v > 0 ? 'the hoard · value ' + v + (v < 8 ? ' · 8 sings' : '') : '';
+      return v > 0 ? 'the hoard · value ' + v + (v < 10 ? ' · 10 sings' : '') : '';
     };
     const fijarPresupuesto = (texto) => {
       if (!presupuesto) return;
       const hoard = lineaHoard();
-      const t = $('presupuesto-texto'), h = $('hoard-linea');
+      const t = $('presupuesto-texto'), h = $('hoard-linea'), bl = $('bonus-linea');
+      const bonus = !g.over && g.bonus ? 'a closed verse · one more action tonight' : '';
       if (t) t.textContent = texto || '';
       if (h) h.textContent = hoard;
-      presupuesto.hidden = !texto && !hoard;
+      if (bl) { bl.textContent = bonus; bl.hidden = !bonus; }
+      presupuesto.hidden = !texto && !hoard && !bonus;
     };
     const marcarCorte = () => {
       const franjaCaja = document.getElementById('caja-poema');
@@ -1091,8 +1095,11 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     lunaEl.append(moonPicture(Math.min(g.day, 14)));
     lunaEl.setAttribute('role', 'img');
     lunaEl.setAttribute('aria-label', g.over ? 'full moon: the thaw' : 'waxing moon, night ' + g.day + ' of 14');
-    $('acciones-restantes').textContent = '●'.repeat(g.actions) + '○'.repeat(V.ACTIONS_PER_DAY - g.actions);
-    $('acciones-numero').textContent = g.actions + '/' + V.ACTIONS_PER_DAY;
+    // con un verso cerrado la noche empieza con una acción más: el contador
+    // muestra las cuatro y el total de esa noche
+    const topeAcciones = Math.max(V.ACTIONS_PER_DAY, g.actions);
+    $('acciones-restantes').textContent = '●'.repeat(g.actions) + '○'.repeat(topeAcciones - g.actions);
+    $('acciones-numero').textContent = g.actions + '/' + topeAcciones;
     $('codigo').textContent = g.code;
     const focusedKey = document.activeElement && document.activeElement.dataset.focusKey;
     const pr = $('pronostico');
