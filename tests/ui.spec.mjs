@@ -122,11 +122,11 @@ test('two grown words graft into a new word in the pouch', async ({ page }) => {
   await glow.nth(0).click();
   await glow.nth(1).click();
   await page.click('button[data-modo="injertar"]'); // confirm the trade the preview showed
-  await expect(page.locator('#registro')).toContainText('you grafted');
+  await expect(page.locator('#registro')).toContainText('you took a cutting from');
   await expect(page.locator('#semillas')).not.toHaveText(pouchBefore);
 });
 
-test('a graft leaves intertwined tendrils where the parents stood', async ({ page }) => {
+test('a graft leaves both parents growing a stage behind', async ({ page }) => {
   test.setTimeout(60000);
   await begin(page, 'seed-graft8'); // same engine-verified pair as the graft test
   for (let night = 0; night < 14; night++) {
@@ -160,13 +160,11 @@ test('a graft leaves intertwined tendrils where the parents stood', async ({ pag
   await glow.nth(0).click();
   await glow.nth(1).click();
   await page.click('button[data-modo="injertar"]'); // confirm the trade the preview showed
-  const echoes = page.locator('#camas > .cama:has(.planta.eco.injerto-echo)');
-  await expect(echoes).toHaveCount(2); // both parents leave their tendrils
-  await expect(echoes.nth(0)).toHaveAttribute('aria-label', new RegExp('«' + parentA + '» and «' + parentB + '» intertwined here into «\\w+»'));
-  await expect(echoes.nth(0).locator('.estado')).toHaveText('born here this night');
-  // replanting one of the beds retires its echo
-  await echoes.nth(0).click();
-  await expect(page.locator('#camas > .cama:has(.planta.eco.injerto-echo)')).toHaveCount(1);
+  // a cutting, not the plant: both parents stay in their beds, one stage behind
+  await expect(page.locator('#camas > .cama:has(.planta.eco.injerto-echo)')).toHaveCount(0);
+  await expect(page.locator('#camas > .cama[aria-label*="' + parentA + '"]')).toHaveCount(1);
+  await expect(page.locator('#camas > .cama[aria-label*="' + parentB + '"]')).toHaveCount(1);
+  await expect(page.locator('#registro')).toContainText('both keep growing');
 });
 
 test('mobile layout: no horizontal overflow at 375px', async ({ page }) => {
@@ -1323,7 +1321,7 @@ test('a graft shows its child and its cost before committing, and lets you recon
   await glow.nth(1).click();
   // the trade is on the table, nothing committed yet
   await expect(page.locator('#guia')).toContainText('«' + A + '» + «' + B + '» = «' + blend(A, B) + '»');
-  await expect(page.locator('#guia')).toContainText('both parents go');
+  await expect(page.locator('#guia')).toContainText('both parents stay');
   await expect(page.locator('#guia')).toContainText('Each bloom of it adds 3 hoard value, instead of 1');
   await expect(page.locator('#guia')).toContainText('It must be planted and tended first');
   await expect(page.locator('#pista')).toContainText('each bloom adds 3 hoard value, instead of 1');
@@ -1352,7 +1350,7 @@ test('a graft shows its child and its cost before committing, and lets you recon
   await expect(page.locator('#guia')).toContainText('«' + B + '» + «' + A + '» = «' + blend(B, A) + '»');
   // and confirming grafts exactly the pair shown
   await page.click('button[data-modo="injertar"]');
-  await expect(page.locator('#registro')).toContainText('you grafted «' + B + '» with «' + A + '»');
+  await expect(page.locator('#registro')).toContainText('you took a cutting from «' + B + '» and «' + A + '»');
 });
 
 test('a watered word one night from blooming glows and says so, then blooms', async ({ page }) => {
