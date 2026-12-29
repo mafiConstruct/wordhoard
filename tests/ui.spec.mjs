@@ -1692,15 +1692,15 @@ test('the strip reads a closed verse by its theme and only the open one keeps it
   expect(geo.acc).toBe(252);
 });
 
-test('a verse that shares two themes still shows its budget while it can grow', async ({ page }) => {
-  // declared fixture: the open verse holds two themes and 12 letters
+test('an open verse says how many words it still takes', async ({ page }) => {
+  // declared fixture: one closed verse (ember, ash) and one open with a single word
   await page.setViewportSize({ width: 1152, height: 720 });
   await page.goto('/index.html');
   await page.evaluate(() => {
     const original = VERBO.newGame;
     VERBO.newGame = code => {
       const state = original('strip-mixed');
-      const ws = ['kettle', 'lantern', 'ember', 'acorn'];
+      const ws = ['ember', 'ash', 'husk'];
       state.poem = ws.slice();
       state.bloomed = ws.length;
       state.bloomRecords = ws.map(w => ({ word: w, grafted: false }));
@@ -1710,9 +1710,9 @@ test('a verse that shares two themes still shows its budget while it can grow', 
   await page.click('#comenzar');
   const tags = await page.locator('#poema-en-curso .tema-verso').evaluateAll(els => els.map(e => e.textContent.trim()));
   expect(tags[0]).toBe('flame');
-  expect(tags[1]).toBe('flame · leaf');
+  expect(tags[1]).toMatch(/ · 1 more word$/);
   expect(tags.filter(x => /more word/.test(x))).toHaveLength(1);
-  await expect(page.locator('#presupuesto-texto')).toHaveText('next verse · room for two words');
+  await expect(page.locator('#presupuesto-texto')).toHaveText('room for 1 more word');
 });
 
 test('the coach line grows to fit a long frost warning, with no scrollbar', async ({ page }) => {
@@ -1967,7 +1967,7 @@ test('the thaw folds the shelf into one line and keeps three controls', async ({
   await expect(page.locator('#copiar-poema')).toBeVisible();
 });
 
-test('a verse of two themes names both, and closing only a line with no words', async ({ page }) => {
+test('a verse names its theme, and closing only a line with no words', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(() => {
     const original = VERBO.newGame;
@@ -1986,13 +1986,14 @@ test('a verse of two themes names both, and closing only a line with no words', 
     };
   });
   await page.click('#comenzar');
-  await expect(page.locator('#poema-en-curso .linea').first()).toContainText('tide · leaf');
+  await expect(page.locator('#poema-en-curso .linea').first()).toContainText('tide');
+  await expect(page.locator('#poema-en-curso .linea').nth(1)).toContainText('leaf');
   for (let i = 0; i < 15; i++) {
     if (await page.locator('#pantalla-final').isVisible()) break;
     await page.locator('#noche').press('Enter');
   }
   await expect(page.locator('#pantalla-final')).toBeVisible();
-  await expect(page.locator('#final-poema .verso').first().locator('.tema-verso')).toHaveText('tide · leaf');
+  await expect(page.locator('#final-poema .verso').first().locator('.tema-verso')).toHaveText('tide');
   // the closing line is the one whose label is closing
   await expect(page.locator('#final-poema .verso').filter({ has: page.locator('.tema-verso', { hasText: 'closing' }) }).locator('.tema-verso')).toHaveText('closing');
   await expect(page.locator('#final-poema .verso', { hasText: 'winter keeps' }).locator('.tema-verso')).toHaveText('lost');
@@ -2222,7 +2223,7 @@ test('the thaw line keeps three things and more holds the rest, with nothing los
   // value, and the note about what the value is for. No nights, no losses,
   // no grafts, no diversity, no blooms.
   const linea = (await page.locator('#final-stats').innerText()).split('\n')[0];
-  expect(linea).toMatch(/^\d+ words? kept · hoard value \d+( · the hoard sings at 8)?$/);
+  expect(linea).toMatch(/^\d+ words? kept · hoard value \d+( · the hoard sings at 10, with a closed verse)?$/);
   expect(linea).not.toMatch(/night|bloom|graft|diversity|lost/);
   // the rest is one click away, not gone
   const detalle = page.locator('#final-detalle');
@@ -2262,7 +2263,7 @@ test('a born word pays three, and the thaw says so', async ({ page }) => {
   }
   await expect(page.locator('#pantalla-final')).toBeVisible();
   const linea = (await page.locator('#final-stats').innerText()).split('\n')[0];
-  expect(linea).toMatch(/^2 words kept · hoard value 4/);
+  expect(linea).toMatch(/^4 words kept · hoard value 6/);
   await page.click('#mas-final');
   await expect(page.locator('#final-detalle')).toContainText('counts a grafted word as three');
 });

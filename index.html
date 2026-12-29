@@ -1966,7 +1966,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     if (e.subtitle) lines.push(e.subtitle);
     lines.push('', ...e.lines, '',
       'you survived ' + e.days + ' nights · ' + keptLabel(e) + ' · ' +
-      e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted as three)' : ' grafted words, counted as three)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : ''),
+      e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted as three)' : ' grafted words, counted as three)') : '') + (e.value < 10 || !e.closed ? ' · the hoard sings at 10, with a closed verse' : ''),
       'seed: ' + e.code + ' — WORDHOARD');
     const text = lines.join('\n');
     // clipboard API first (needs permission inside an iframe), then the old-school
@@ -2044,7 +2044,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const rows = Math.max(1, Math.ceil(all.length / 8));
     const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
     const statsText = plural(e.days, 'night', 'nights') + ' \u00b7 ' + keptLabel(e) + ' \u00b7 ' +
-      plural(e.lost, 'lost', 'lost') + ' \u00b7 ' + plural(e.grafts, 'graft', 'grafts') + ' \u00b7 diversity ' + e.diversity + '/4 \u00b7 hoard value ' + e.value + (e.value < 8 ? ' \u00b7 the hoard sings at 8' : '');
+      plural(e.lost, 'lost', 'lost') + ' \u00b7 ' + plural(e.grafts, 'graft', 'grafts') + ' \u00b7 diversity ' + e.diversity + '/4 \u00b7 hoard value ' + e.value + (e.value < 10 || !e.closed ? ' \u00b7 the hoard sings at 10, with a closed verse' : '');
 
     let tFont = 66;
     let tLines = wrap(e.title, tFont + 'px ' + MONO, inner);
@@ -2672,7 +2672,7 @@ function mostrarFinal() {
     const guardadas = e.value - e.born * 2;
     stats.textContent =
       guardadas + ' ' + (guardadas === 1 ? 'word' : 'words') + ' kept' +
-      ' · hoard value ' + e.value + (e.value < 8 ? ' · the hoard sings at 8' : '');
+      ' · hoard value ' + e.value + (e.value < 10 || !e.closed ? ' · the hoard sings at 10, with a closed verse' : '');
     // the run's ledger lives behind more: seven numbers under a poem read as a
     // spreadsheet, and none of them is lost, only put one click away
     const detalle = $('final-detalle');
