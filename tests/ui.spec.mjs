@@ -143,7 +143,9 @@ test('a graft leaves both parents growing a stage behind', async ({ page }) => {
         await page.locator('#camas > .cama:not(:has(.planta:not(.eco))):not(.congelada)').first().click();
       }
     }
+    const quedan = async () => !(await page.locator('#acciones-restantes').textContent()).startsWith('○');
     for (const bed of await page.locator('#camas > .cama:has(.planta:not(.eco))').all()) {
+      if (!(await quedan())) break;
       if (!/≈/.test(await bed.locator('.estado').textContent())) {
         await page.click('button[data-modo="regar"]');
         await bed.click();
