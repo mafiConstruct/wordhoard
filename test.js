@@ -237,6 +237,24 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   ok(r2 !== null && g.grafts === 1, 'two stems graft into a new word');
 }
 {
+  // el poema trabaja de noche: un verso cerrado da una acción más, y sólo una
+  const con = V.newGame('bonus-a');
+  con.poem = ['ember', 'ash'];
+  con.bloomRecords = [{ word: 'ember', grafted: false, theme: 'flame' }, { word: 'ash', grafted: false, theme: 'flame' }];
+  con.forecast = 0;
+  V.endDay(con);
+  ok(con.actions === V.ACTIONS_PER_DAY + 1 && con.bonus === true, 'a closed verse starts the night with one more action');
+  V.endDay(con);
+  ok(con.actions === V.ACTIONS_PER_DAY + 1 && con.bonus === true, 'the next night, with the verse still closed, keeps the extra action');
+  const sin = V.newGame('bonus-b');
+  sin.poem = ['ember', 'crow'];
+  sin.bloomRecords = [{ word: 'ember', grafted: false }, { word: 'crow', grafted: false }];
+  sin.forecast = 0;
+  V.endDay(sin);
+  ok(sin.actions === V.ACTIONS_PER_DAY && sin.bonus === false, 'with no closed verse the night keeps three actions');
+}
+
+{
   // hoard value counts distinct words, and a bloomed born word is worth three
   const g = V.newGame('hoard-a');
   g.poem = ['ember', 'ivy', 'owl']; g.bloomRecords = g.poem.map(word=>({word,grafted:false})); g.vigorous = {}; V.finish(g);

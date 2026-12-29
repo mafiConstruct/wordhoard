@@ -368,7 +368,12 @@
     }
 
     state.day++;
-    state.actions = ACTIONS_PER_DAY;
+    // el poema trabaja de noche: con un verso cerrado la noche empieza con una
+    // acción más. El premio es monotónico (el poema no pierde palabras), así que
+    // se recalcula cada noche y nunca hay que descontarlo.
+    const cerrado = closedVerseCount(state) >= 1;
+    state.actions = ACTIONS_PER_DAY + (cerrado ? 1 : 0);
+    state.bonus = cerrado;
     state.forecast = state.day <= DAYS ? state.sky[state.day - 1] : 0;
 
     // the last night: planting or grafting now can never bloom,
