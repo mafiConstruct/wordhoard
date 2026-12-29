@@ -622,12 +622,11 @@
       if (!primero.has(t)) primero.set(t, w);
     });
     const temas = [...cuenta.keys()].sort((a, b) => (cuenta.get(b) - cuenta.get(a)) || a.localeCompare(b));
-    const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+    // the game speaks in lower case and so does the name: no capitals here
     if (temas.length === 1 || poem.length === 1) {
-      const uno = primero.get(temas[0]);
-      return poem.length === 1 ? cap(poem[0]) : cap(uno);
+      return poem.length === 1 ? poem[0] : primero.get(temas[0]);
     }
-    return cap(primero.get(temas[0])) + ' and ' + cap(primero.get(temas[1]));
+    return primero.get(temas[0]) + ' and ' + primero.get(temas[1]);
   }
 
   function finish(state) {
