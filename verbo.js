@@ -33,6 +33,15 @@
     'peat', 'pollen', 'tinder', 'thorn', 'dew', 'bramble', 'grain', 'turf', 'bole',
     'flint', 'frost', 'hollow', 'coal', 'crow', 'kettle', 'wick', 'quartz', 'husk',
     'furrow', 'cinder', 'wren', 'yarrow',
+    // salto 9: el léxico crece a 120 comunes, para que cincuenta inviernos
+    // sigan mostrando palabras nuevas
+    'spark', 'torch', 'blaze', 'fire', 'hearth', 'forge', 'brand', 'candle', 'amber', 'iron',
+    'oven', 'oil', 'fern', 'birch', 'willow', 'vine', 'petal', 'oak', 'alder', 'elder',
+    'olive', 'dusk', 'moon', 'star', 'shadow', 'dark', 'chill', 'hush', 'gloom', 'ice',
+    'feather', 'talon', 'beak', 'plume', 'perch', 'flock', 'egg', 'eagle', 'osprey', 'wave',
+    'foam', 'brook', 'pool', 'creek', 'spray', 'tide', 'oar', 'oyster', 'eel', 'eddy',
+    'clay', 'clod', 'root', 'tuber', 'soil', 'straw', 'earth', 'oat', 'onion', 'gravel',
+    'slate', 'marble', 'chalk', 'shale', 'basalt', 'cobble', 'agate', 'ore', 'urn',
   ];
   const RARE = ['word', 'seed', 'shelter', 'name', 'verb'];
 
@@ -51,6 +60,21 @@
     dawn: 'night', marrow: 'night',
     owl: 'wing', crow: 'wing', wren: 'wing', nest: 'wing', burrow: 'wing',
     flint: 'stone', quartz: 'stone',
+    // salto 9: las palabras nuevas, cada una con su tema
+    spark: 'flame', torch: 'flame', blaze: 'flame', fire: 'flame', hearth: 'flame', forge: 'flame',
+    brand: 'flame', candle: 'flame', amber: 'flame', iron: 'flame', oven: 'flame', oil: 'flame',
+    wave: 'tide', foam: 'tide', brook: 'tide', pool: 'tide', creek: 'tide', spray: 'tide',
+    tide: 'tide', oar: 'tide', oyster: 'tide', eel: 'tide', eddy: 'tide',
+    fern: 'leaf', birch: 'leaf', willow: 'leaf', vine: 'leaf', petal: 'leaf', oak: 'leaf',
+    alder: 'leaf', elder: 'leaf', olive: 'leaf',
+    clay: 'loam', clod: 'loam', root: 'loam', tuber: 'loam', soil: 'loam', straw: 'loam',
+    earth: 'loam', oat: 'loam', onion: 'loam',
+    dusk: 'night', moon: 'night', star: 'night', shadow: 'night', dark: 'night', chill: 'night',
+    hush: 'night', gloom: 'night', ice: 'night',
+    feather: 'wing', talon: 'wing', beak: 'wing', plume: 'wing', perch: 'wing', flock: 'wing',
+    egg: 'wing', eagle: 'wing', osprey: 'wing',
+    gravel: 'stone', slate: 'stone', marble: 'stone', chalk: 'stone', shale: 'stone', basalt: 'stone',
+    cobble: 'stone', agate: 'stone', ore: 'stone', urn: 'stone',
   };
   function themeOf(w, state) {
     return (state && state.bornThemes && state.bornThemes[w]) || THEME_MAP[w] || 'loam';
