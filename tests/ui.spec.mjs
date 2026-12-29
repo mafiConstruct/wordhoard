@@ -1713,6 +1713,64 @@ test('a verse that shares two themes still shows its budget while it can grow', 
   await expect(page.locator('#presupuesto-texto')).toHaveText('12 of 16 letters');
 });
 
+test('the coach line grows to fit a long frost warning, with no scrollbar', async ({ page }) => {
+  // declared fixture: six planted words, old and dry, under a force-2 frost —
+  // the longest hint the game prints
+  const montar = async () => {
+    await page.goto('/index.html');
+    await page.evaluate(() => {
+      const original = VERBO.newGame;
+      VERBO.newGame = code => {
+        const state = original('guia-fixture');
+        state.pouch = ['ember', 'ivy', 'owl', 'elm', 'bark', 'salt'];
+        state.actions = 12;
+        ['ember', 'ivy', 'owl', 'elm', 'bark', 'salt'].forEach((w, i) => VERBO.plantAt(state, i, w));
+        state.beds.forEach(b => { if (b) { b.age = 2; b.water = 0; } });
+        state.forecast = 2;
+        state.actions = 3;
+        return state;
+      };
+    });
+    await page.click('#comenzar');
+  };
+  const medir = async () => page.evaluate(() => {
+    const g = document.querySelector('#guia');
+    const cs = getComputedStyle(g);
+    const camas = [...document.querySelectorAll('#camas > .cama')];
+    return {
+      sh: g.scrollHeight, ch: g.clientHeight,
+      overflow: cs.overflowY, maxH: cs.maxHeight,
+      alto: Math.round(g.getBoundingClientRect().height),
+      txt: g.innerText.trim(),
+      franja: Math.round(document.querySelector('#caja-poema').getBoundingClientRect().height),
+      poema: Math.round(document.querySelector('#poema-en-curso').getBoundingClientRect().height),
+      accTop: Math.round(document.querySelector('#caja-acciones').getBoundingClientRect().top),
+      maxBottom: Math.max(...camas.map(c => Math.round(c.getBoundingClientRect().bottom))),
+      desborde: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  await page.setViewportSize({ width: 1152, height: 720 });
+  await montar();
+  const ancho = await medir();
+  expect(ancho.txt).toContain('frost tonight (force 2)');
+  expect(ancho.txt.endsWith('just the same.')).toBe(true); // the whole sentence, on screen
+  expect(ancho.sh).toBeLessThanOrEqual(ancho.ch + 1); // nothing hidden below the box
+  expect(ancho.overflow).toBe('visible'); // and no scrollbar to find it with
+  expect(ancho.maxH).toBe('none');
+  expect(ancho.alto).toBeGreaterThan(120); // the height the sentence needs
+  expect(ancho.poema).toBe(92);
+  expect(ancho.accTop).toBe(252);
+  expect(ancho.maxBottom).toBeLessThanOrEqual(720);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await montar();
+  const movil = await medir();
+  expect(movil.txt.endsWith('just the same.')).toBe(true);
+  expect(movil.sh).toBeLessThanOrEqual(movil.ch + 1);
+  expect(movil.overflow).toBe('visible');
+  expect(movil.desborde).toBe(0);
+});
+
 test('on a phone the strip stacks in one column and stays inside its box', async ({ page }) => {
   // declared fixture: four lines, so the strip has more than the two rows it shows
   await page.setViewportSize({ width: 375, height: 812 });

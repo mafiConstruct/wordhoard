@@ -510,6 +510,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cama .vacia { font-size: 12px; padding-bottom: 12px; }
 }
+/* === the coach line grows to fit === */
+/* a hint that needs 125px was clipped at 97.5 and scrolled behind a native bar:
+   the line now takes the height its sentence needs, at any width */
+#guia { height: auto; max-height: none; overflow: visible; }
 </style>
 </head>
 <body>
