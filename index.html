@@ -2477,6 +2477,12 @@ function guardarNombreDelInvierno() {
     // button never disagree about what this winter is called
     const repetir = document.getElementById('repetir-siembra');
     if (repetir) repetir.textContent = etiquetaRepetir(nombre);
+    // la nota de la carga nombra el invierno que se cierra: sigue al nombre escrito
+    const nota = document.getElementById('llevar-nota');
+    if (nota && nota.textContent) {
+      const codigo = (g && g.ending && g.ending.code) || '';
+      nota.textContent = 'it goes first in the next pouch, marked from ' + (nombre ? '«' + nombre + '»' : 'the winter of ' + codigo) + '.';
+    }
     pintarEstante();
   } catch (_) {}
 }
@@ -2929,7 +2935,9 @@ function mostrarFinal() {
           });
           guardarLlevar(elegida, e.code);
           pintar();
-          const nombreCarga = nombreDeInvierno(e.code);
+          // el estante se guarda después de esta nota, así que el nombre del
+          // invierno que se cierra viene del propio deshielo y el estante es el respaldo
+          const nombreCarga = e.name || nombreDeInvierno(e.code);
           $('llevar-nota').textContent = 'it goes first in the next pouch, marked from ' + (nombreCarga ? '«' + nombreCarga + '»' : 'the winter of ' + e.code) + '.';
           caja.hidden = false;
         } else {
