@@ -405,6 +405,10 @@ header .datos #codigo { white-space: nowrap; }
 #caja-poema .tema-verso { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #8fbf8f; min-width: 74px; }
 .cama .tema { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #86b58a; margin-bottom: 2px; }
 #pantalla-final .fila { margin-top: 8px; }
+#pantalla-final #poema-caja { margin-top: 10px; text-align: left; }
+#pantalla-final #poema-texto { width: 100%; min-height: 150px; font-family: inherit; font-size: 12px; line-height: 1.5;
+  color: #d7ffd2; background: #0e1a10; border: 1px solid var(--line); border-radius: 4px; padding: 10px; resize: vertical; }
+#pantalla-final #poema-seleccionar { margin-top: 6px; font-size: 12px; }
 #pantalla-final #tarjeta-caja { margin-top: 10px; }
 #pantalla-final #tarjeta-caja img { width: 100%; max-width: 300px; display: block; border: 1px solid var(--line); border-radius: 4px; }
 #pantalla-final #tarjeta-bajar { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--water); }
@@ -859,6 +863,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       <button id="tarjeta-cosecha">share card</button>
       </div>
     </div>
+    <div id="poema-caja" class="escondido">
+      <textarea id="poema-texto" readonly aria-label="the poem, ready to select and copy by hand"></textarea>
+      <button type="button" id="poema-seleccionar">select all</button>
+    </div>
     <div id="tarjeta-caja" class="escondido">
       <img id="tarjeta-img" alt="the thaw card: this run as one image">
       <a id="tarjeta-bajar" download="wordhoard-thaw-card.png">save the image</a>
@@ -1072,7 +1080,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   }
 
   function empezar(codigo) {
-    const llevada = leerLlevar();
+    const cajaPoemaVieja = document.getElementById('poema-caja');
+  if (cajaPoemaVieja) cajaPoemaVieja.classList.add('escondido');
+  const llevada = leerLlevar();
     g = V.newGame(codigo, llevada);
     // the carried word has entered this winter: it is spent the moment a game starts
     if (llevada) borrarLlevar();
@@ -2106,8 +2116,20 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       ta.remove();
       b.focus({ preventScroll: true });
     }
-    b.textContent = done ? 'copied — it\'s yours' : 'copy failed — select the poem by hand';
+    b.textContent = done ? 'copied — it\'s yours' : 'copy failed — the poem is here to take by hand';
+    // the clipboard is blocked inside itch's iframe, so a failed copy hands the
+    // whole poem over in a box instead of asking for a careful hand selection
+    const cajaPoema = $('poema-caja'), textoPoema = $('poema-texto');
+    if (textoPoema) textoPoema.value = text;
+    if (cajaPoema) cajaPoema.classList.toggle('escondido', done);
     setTimeout(() => { b.textContent = 'copy the poem'; }, 2200);
+  };
+  $('poema-seleccionar').onclick = () => {
+    const t = $('poema-texto');
+    if (!t) return;
+    t.focus();
+    t.select();
+    try { t.setSelectionRange(0, t.value.length); } catch (_) {}
   };
   // the thaw card: the finished run drawn as one image the player can keep or
   // post. It reads only from g.ending and g.poem, so the card cannot claim
@@ -2251,7 +2273,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     }
     volver();
   };
-  $('otra-siembra').onclick = () => { $('pantalla-final').classList.add('escondido'); $('pantalla-inicio').classList.remove('escondido'); $('entrada-siembra').value = ''; $('entrada-siembra').focus(); pintarEstante(); pintarHistorialSemilla(); pintarLlevarInicio(); };
+  $('otra-siembra').onclick = () => { const cp = document.getElementById('poema-caja'); if (cp) cp.classList.add('escondido'); $('pantalla-final').classList.add('escondido'); $('pantalla-inicio').classList.remove('escondido'); $('entrada-siembra').value = ''; $('entrada-siembra').focus(); pintarEstante(); pintarHistorialSemilla(); pintarLlevarInicio(); };
   $('repetir-siembra').onclick = () => { guardarNombreDelInvierno(); empezar(g.code); };
   // the field writes the name as it is typed, and again when the thaw closes
   const campoNombre = $('final-nombre-campo');

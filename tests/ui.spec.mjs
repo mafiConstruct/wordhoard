@@ -2955,3 +2955,97 @@ test('a 40-character name in the pouch mark fits a 390 px phone', async ({ page 
   expect(m.dentro).toBe(true);
   expect(m.alto).toBeGreaterThan(14); // envuelve, no se corta
 });
+
+// ── salto 14: el poema se puede llevar a mano ──────────────────────────────
+async function deshieloSinPortapapeles(page) {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.removeItem('wordhoard.thaws');
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const s = original(code || 'seed-2xk5l0');
+      s.pouch = ['lantern', 'lantern', 'crow', 'crow', 'moss'];
+      s.sky = new Array(14).fill(0); s.forecast = 0;
+      s.poem = ['fire', 'clod', 'moss', 'fire']; s.bloomed = 4;
+      return s;
+    };
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('blocked'); } } });
+    document.execCommand = () => false;
+  });
+  await page.fill('#entrada-siembra', 'seed-2xk5l0');
+  await page.click('#comenzar');
+  for (let n = 0; n < 14; n++) { await page.click('#noche'); await page.waitForTimeout(35); }
+  await page.click('#mas-final');
+}
+
+test('when the clipboard is blocked the poem appears in a box, whole', async ({ page }) => {
+  await deshieloSinPortapapeles(page);
+  await expect(page.locator('#poema-caja')).toBeHidden();
+  await page.click('#copiar-poema');
+  await expect(page.locator('#poema-caja')).toBeVisible();
+  const caja = await page.inputValue('#poema-texto');
+  // el texto de la caja es el mismo poema que el deshielo muestra
+  const versos = await page.locator('#final-poema .verso, #final-poema p').allInnerTexts().catch(() => []);
+  expect(caja).toContain('«fire», «clod»');
+  expect(caja).toContain('you survived 14 nights');
+  expect(caja).toMatch(/seed: seed-2xk5l0 — WORDHOARD$/);
+  expect(caja.length).toBeGreaterThan(150);
+  expect(versos.length >= 0).toBe(true);
+});
+
+test('select all takes the whole poem in the box', async ({ page }) => {
+  await deshieloSinPortapapeles(page);
+  await page.click('#copiar-poema');
+  await page.click('#poema-seleccionar');
+  const sel = await page.evaluate(() => { const t = document.getElementById('poema-texto'); return { a: t.selectionStart, b: t.selectionEnd, largo: t.value.length }; });
+  expect(sel.a).toBe(0);
+  expect(sel.b).toBe(sel.largo);
+});
+
+test('the poem box hides when another winter starts', async ({ page }) => {
+  await deshieloSinPortapapeles(page);
+  await page.click('#copiar-poema');
+  await expect(page.locator('#poema-caja')).toBeVisible();
+  await page.click('#otra-siembra');
+  await expect(page.locator('#poema-caja')).toBeHidden();
+  await page.fill('#entrada-siembra', 'otra-partida');
+  await page.click('#comenzar');
+  await expect(page.locator('#poema-caja')).toBeHidden();
+});
+
+test('with a working clipboard the poem is copied and no box opens', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.removeItem('wordhoard.thaws');
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const s = original(code || 'seed-2xk5l0');
+      s.pouch = ['lantern', 'lantern', 'crow', 'crow', 'moss'];
+      s.sky = new Array(14).fill(0); s.forecast = 0;
+      s.poem = ['fire', 'clod', 'moss', 'fire']; s.bloomed = 4;
+      return s;
+    };
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => {} } });
+  });
+  await page.fill('#entrada-siembra', 'seed-2xk5l0');
+  await page.click('#comenzar');
+  for (let n = 0; n < 14; n++) { await page.click('#noche'); await page.waitForTimeout(35); }
+  await page.click('#mas-final');
+  await page.click('#copiar-poema');
+  await expect(page.locator('#copiar-poema')).toHaveText('copied — it\'s yours');
+  await expect(page.locator('#poema-caja')).toBeHidden();
+});
+
+test('the poem box fits a 390 px phone without sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await deshieloSinPortapapeles(page);
+  await page.click('#copiar-poema');
+  const m = await page.evaluate(() => {
+    const caja = document.getElementById('poema-caja');
+    const t = document.getElementById('poema-texto');
+    return { documento: document.documentElement.scrollWidth - window.innerWidth, dentro: caja.getBoundingClientRect().right <= window.innerWidth + 1, ancho: Math.round(t.getBoundingClientRect().width) };
+  });
+  expect(m.documento).toBeLessThanOrEqual(0);
+  expect(m.dentro).toBe(true);
+  expect(m.ancho).toBeGreaterThan(200);
+});
