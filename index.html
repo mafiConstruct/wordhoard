@@ -1022,7 +1022,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     };
     if (!g.over && !g.poem.length) {
       caja.innerHTML = '<div class="vacio">no flower yet: the poem starts with the first bloom.</div>';
-      fijarPresupuesto(g.actions > 0 ? 'next verse · 0 of 16 letters' : '');
+      fijarPresupuesto(g.actions > 0 ? 'next verse · room for two words' : '');
       marcarCorte();
       return;
     }
@@ -1053,21 +1053,24 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     let lastBudget = 0;
     let lastWords = 0;
     if (lastPlain >= 0) { lastBudget = info[lastPlain].letters; lastWords = info[lastPlain].words; }
-    const openVerse = lastWords < 3 && lastBudget < 16;
+    // el verso abierto dice cuántas palabras le faltan para cerrar: eso es lo
+    // que el jugador necesita para jugar hacia el poema
+    const faltan = Math.max(0, V.VERSE_WORDS - lastWords);
+    const openVerse = faltan > 0;
     const html = info.map((x, i) => {
       // only a verse line carries a theme; the frost line, the born line and the
       // closing line name themselves instead of borrowing a theme
       const rotulo = rotuloDeVerso(x.l, g);
       const rotuloVerso = x.one || x.themes.join(' · ');
       const tag = x.verso
-        ? '<span class="tema-verso">' + rotuloVerso + (i === lastPlain && openVerse && !g.over ? ' · ' + x.letters + '/16' : '') + '</span>'
+        ? '<span class="tema-verso">' + rotuloVerso + (i === lastPlain && openVerse && !g.over ? ' · ' + faltan + (faltan === 1 ? ' more word' : ' more words') : '') + '</span>'
         : (rotulo ? '<span class="tema-verso">' + rotulo + '</span>' : '');
       return '<div class="linea">' + tag + '<div class="verso' + (x.l === hero ? ' verso-helada' : '') + '">' + x.l + '</div></div>';
     }).join('');
     // the budget is a fixed line under the verses: it never scrolls with them,
     // so the number the player is watching is always in the same place
     const abierto = !g.over && g.actions > 0;
-    fijarPresupuesto(abierto ? (openVerse ? lastBudget + ' of 16 letters' : 'next verse · 0 of 16 letters') : '');
+    fijarPresupuesto(abierto ? (openVerse ? 'room for ' + faltan + (faltan === 1 ? ' more word' : ' more words') : 'next verse · room for two words') : '');
     // the scroll always opens on the first line, and the fade appears only when
     // there is more below the four rows the strip reserves
     const antes = caja.dataset.lineas;
@@ -1963,7 +1966,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     if (e.subtitle) lines.push(e.subtitle);
     lines.push('', ...e.lines, '',
       'you survived ' + e.days + ' nights · ' + keptLabel(e) + ' · ' +
-      e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted as three)' : ' grafted words, counted as three)') : '') + (e.value < 8 ? ' · the hoard sings at 8' : ''),
+      e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted as three)' : ' grafted words, counted as three)') : '') + (e.value < 10 || !e.closed ? ' · the hoard sings at 10, with a closed verse' : ''),
       'seed: ' + e.code + ' — WORDHOARD');
     const text = lines.join('\n');
     // clipboard API first (needs permission inside an iframe), then the old-school
@@ -2041,7 +2044,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const rows = Math.max(1, Math.ceil(all.length / 8));
     const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
     const statsText = plural(e.days, 'night', 'nights') + ' \u00b7 ' + keptLabel(e) + ' \u00b7 ' +
-      plural(e.lost, 'lost', 'lost') + ' \u00b7 ' + plural(e.grafts, 'graft', 'grafts') + ' \u00b7 diversity ' + e.diversity + '/4 \u00b7 hoard value ' + e.value + (e.value < 8 ? ' \u00b7 the hoard sings at 8' : '');
+      plural(e.lost, 'lost', 'lost') + ' \u00b7 ' + plural(e.grafts, 'graft', 'grafts') + ' \u00b7 diversity ' + e.diversity + '/4 \u00b7 hoard value ' + e.value + (e.value < 10 || !e.closed ? ' \u00b7 the hoard sings at 10, with a closed verse' : '');
 
     let tFont = 66;
     let tLines = wrap(e.title, tFont + 'px ' + MONO, inner);
@@ -2669,7 +2672,7 @@ function mostrarFinal() {
     const guardadas = e.value - e.born * 2;
     stats.textContent =
       guardadas + ' ' + (guardadas === 1 ? 'word' : 'words') + ' kept' +
-      ' · hoard value ' + e.value + (e.value < 8 ? ' · the hoard sings at 8' : '');
+      ' · hoard value ' + e.value + (e.value < 10 || !e.closed ? ' · the hoard sings at 10, with a closed verse' : '');
     // the run's ledger lives behind more: seven numbers under a poem read as a
     // spreadsheet, and none of them is lost, only put one click away
     const detalle = $('final-detalle');

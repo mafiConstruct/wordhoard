@@ -1641,13 +1641,13 @@ test('a plant names its theme before it blooms, and the verse shows it', async (
   expect(tags.length).toBeGreaterThan(1);
   for (const t of tags) {
     // a closed verse names only its theme, the way the thaw reads it; the open
-    // one adds how much of its 16 letters is left
+    // one adds how many words the open verse still takes
     const ok = kinds.some(k => t.startsWith(k)) || themes.some(th => t === th || t.startsWith(th + ' · '));
     expect(ok, 'unexpected line tag: ' + t).toBe(true);
   }
   // and while actions remain, the verse still to be filled shows its budget
   // the budget line sits under the verses, fixed, and never scrolls with them
-  await expect(page.locator('#presupuesto-texto')).toHaveText(/^(\d+ of 16 letters|next verse · 0 of 16 letters)$/);
+  await expect(page.locator('#presupuesto-texto')).toHaveText(/^(room for \d+ more words?|next verse · room for two words)$/);
 });
 
 test('the strip reads a closed verse by its theme and only the open one keeps its budget', async ({ page }) => {
@@ -1659,7 +1659,9 @@ test('the strip reads a closed verse by its theme and only the open one keeps it
     const original = VERBO.newGame;
     VERBO.newGame = code => {
       const state = original('strip-read');
-      const ws = ['kettle', 'lantern', 'ember', 'acorn', 'crow', 'husk'];
+      // dos versos cerrados (dos palabras del mismo tema y la misma familia) y
+      // uno abierto de una palabra: el poema de cuatro líneas de la franja
+      const ws = ['ember', 'ash', 'acorn', 'ivy', 'husk'];
       state.poem = ws.slice();
       state.bloomed = ws.length;
       state.bloomRecords = ws.map(w => ({ word: w, grafted: false }));
@@ -1672,13 +1674,13 @@ test('the strip reads a closed verse by its theme and only the open one keeps it
   const tags = await page.locator('#poema-en-curso .tema-verso').evaluateAll(els => els.map(e => e.textContent.trim()));
   // the closed verses read like the thaw: the theme and nothing else
   expect(tags[0]).toBe('flame');
-  expect(tags[1]).toBe('flame · leaf · loam');
+  expect(tags[1]).toBe('leaf');
   // the verse that can still take words keeps its count, and only that one
-  expect(tags[2]).toMatch(/ · \d+\/16$/);
-  expect(tags.filter(x => /\/16/.test(x))).toHaveLength(1);
+  expect(tags[2]).toMatch(/ · \d+ more word$/);
+  expect(tags.filter(x => /more word/.test(x))).toHaveLength(1);
   expect(tags[3]).toBe('closing');
   // the fixed line under the strip still carries the same number
-  await expect(page.locator('#presupuesto-texto')).toHaveText('4 of 16 letters');
+  await expect(page.locator('#presupuesto-texto')).toHaveText('room for 1 more word');
   // and the strip keeps its four whole rows, so nothing below it moves
   const geo = await page.evaluate(() => ({
     poema: Math.round(document.querySelector('#poema-en-curso').getBoundingClientRect().height),
@@ -1690,15 +1692,15 @@ test('the strip reads a closed verse by its theme and only the open one keeps it
   expect(geo.acc).toBe(252);
 });
 
-test('a verse that shares two themes still shows its budget while it can grow', async ({ page }) => {
-  // declared fixture: the open verse holds two themes and 12 letters
+test('an open verse says how many words it still takes', async ({ page }) => {
+  // declared fixture: one closed verse (ember, ash) and one open with a single word
   await page.setViewportSize({ width: 1152, height: 720 });
   await page.goto('/index.html');
   await page.evaluate(() => {
     const original = VERBO.newGame;
     VERBO.newGame = code => {
       const state = original('strip-mixed');
-      const ws = ['kettle', 'lantern', 'ember', 'acorn'];
+      const ws = ['ember', 'ash', 'husk'];
       state.poem = ws.slice();
       state.bloomed = ws.length;
       state.bloomRecords = ws.map(w => ({ word: w, grafted: false }));
@@ -1708,9 +1710,9 @@ test('a verse that shares two themes still shows its budget while it can grow', 
   await page.click('#comenzar');
   const tags = await page.locator('#poema-en-curso .tema-verso').evaluateAll(els => els.map(e => e.textContent.trim()));
   expect(tags[0]).toBe('flame');
-  expect(tags[1]).toBe('flame · leaf · 12/16');
-  expect(tags.filter(x => /\/16/.test(x))).toHaveLength(1);
-  await expect(page.locator('#presupuesto-texto')).toHaveText('12 of 16 letters');
+  expect(tags[1]).toMatch(/ · 1 more word$/);
+  expect(tags.filter(x => /more word/.test(x))).toHaveLength(1);
+  await expect(page.locator('#presupuesto-texto')).toHaveText('room for 1 more word');
 });
 
 test('the coach line grows to fit a long frost warning, with no scrollbar', async ({ page }) => {
@@ -1779,7 +1781,25 @@ test('on a phone the strip stacks in one column and stays inside its box', async
     const original = VERBO.newGame;
     VERBO.newGame = code => {
       const state = original('strip-phone');
-      const ws = ['kettle', 'lantern', 'ember', 'acorn', 'crow', 'husk'];
+      // dos versos cerrados (dos palabras del mismo tema y la misma familia) y
+      // uno abierto de una palabra: el poema de cuatro líneas de la franja
+      const porTema = {};
+      for (const w of VERBO.LEXICON) {
+        const t = VERBO.themeOf(w, state);
+        (porTema[t] = porTema[t] || []).push(w);
+      }
+      const pares = [];
+      for (const t of Object.keys(porTema)) {
+        const g = porTema[t];
+        for (let i = 0; i < g.length && pares.length < 2; i++) {
+          for (let j = i + 1; j < g.length; j++) {
+            if (VERBO.familyOf(g[i]) === VERBO.familyOf(g[j])) { pares.push([g[i], g[j]]); break; }
+          }
+        }
+      }
+      const usados = [].concat(...pares);
+      const suelta = VERBO.LEXICON.find(w => !usados.includes(w) && !VERBO.RARE.includes(w));
+      const ws = usados.concat([suelta]);
       state.poem = ws.slice();
       state.bloomed = ws.length;
       state.bloomRecords = ws.map(w => ({ word: w, grafted: false }));
@@ -1812,7 +1832,7 @@ test('on a phone the strip stacks in one column and stays inside its box', async
   expect(geo.poema.h).toBe(46); // the two rows the phone shows
   expect(geo.poema.top).toBe(0); // the strip opens on the first line
   expect(geo.dentro).toBe(true);
-  expect(geo.izq).toMatch(/^\d+ of 16 letters$/);
+  expect(geo.izq).toMatch(/^(room for \d+ more words?|next verse · room for two words)$/);
   expect(geo.der).toMatch(/^the hoard · value \d+/);
   expect(geo.izqCortado).toBe(false);
   expect(geo.derCortado).toBe(false);
@@ -1947,7 +1967,7 @@ test('the thaw folds the shelf into one line and keeps three controls', async ({
   await expect(page.locator('#copiar-poema')).toBeVisible();
 });
 
-test('a verse of two themes names both, and closing only a line with no words', async ({ page }) => {
+test('a verse names its theme, and closing only a line with no words', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(() => {
     const original = VERBO.newGame;
@@ -1966,13 +1986,14 @@ test('a verse of two themes names both, and closing only a line with no words', 
     };
   });
   await page.click('#comenzar');
-  await expect(page.locator('#poema-en-curso .linea').first()).toContainText('tide · leaf');
+  await expect(page.locator('#poema-en-curso .linea').first()).toContainText('tide');
+  await expect(page.locator('#poema-en-curso .linea').nth(1)).toContainText('leaf');
   for (let i = 0; i < 15; i++) {
     if (await page.locator('#pantalla-final').isVisible()) break;
     await page.locator('#noche').press('Enter');
   }
   await expect(page.locator('#pantalla-final')).toBeVisible();
-  await expect(page.locator('#final-poema .verso').first().locator('.tema-verso')).toHaveText('tide · leaf');
+  await expect(page.locator('#final-poema .verso').first().locator('.tema-verso')).toHaveText('tide');
   // the closing line is the one whose label is closing
   await expect(page.locator('#final-poema .verso').filter({ has: page.locator('.tema-verso', { hasText: 'closing' }) }).locator('.tema-verso')).toHaveText('closing');
   await expect(page.locator('#final-poema .verso', { hasText: 'winter keeps' }).locator('.tema-verso')).toHaveText('lost');
@@ -2202,7 +2223,7 @@ test('the thaw line keeps three things and more holds the rest, with nothing los
   // value, and the note about what the value is for. No nights, no losses,
   // no grafts, no diversity, no blooms.
   const linea = (await page.locator('#final-stats').innerText()).split('\n')[0];
-  expect(linea).toMatch(/^\d+ words? kept · hoard value \d+( · the hoard sings at 8)?$/);
+  expect(linea).toMatch(/^\d+ words? kept · hoard value \d+( · the hoard sings at 10, with a closed verse)?$/);
   expect(linea).not.toMatch(/night|bloom|graft|diversity|lost/);
   // the rest is one click away, not gone
   const detalle = page.locator('#final-detalle');
@@ -2242,7 +2263,7 @@ test('a born word pays three, and the thaw says so', async ({ page }) => {
   }
   await expect(page.locator('#pantalla-final')).toBeVisible();
   const linea = (await page.locator('#final-stats').innerText()).split('\n')[0];
-  expect(linea).toMatch(/^2 words kept · hoard value 4/);
+  expect(linea).toMatch(/^4 words kept · hoard value 6/);
   await page.click('#mas-final');
   await expect(page.locator('#final-detalle')).toContainText('counts a grafted word as three');
 });
@@ -2396,7 +2417,7 @@ test('the poem strip cuts between rows, never through one, and the budget stays 
   expect(largo.mitad).toBe(false);
   expect(largo.fade).toBe('1');
   expect(largo.fuera).toBe(true);
-  expect(largo.presupuesto).toMatch(/\d+ of 16 letters|next verse · 0 of 16 letters/);
+  expect(largo.presupuesto).toMatch(/room for \d+ more words?|next verse · room for two words/);
   expect(largo.scrollTop).toBe(0);
   await page.goto('/index.html');
   await page.evaluate(() => {

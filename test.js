@@ -240,13 +240,13 @@ ok(endings['Silence'] === undefined || endings['Silence'] <= 10, 'silence is rar
   // hoard value counts distinct words, and a bloomed born word is worth three
   const g = V.newGame('hoard-a');
   g.poem = ['ember', 'ivy', 'owl']; g.bloomRecords = g.poem.map(word=>({word,grafted:false})); g.vigorous = {}; V.finish(g);
-  ok(g.ending.value === 3 && g.ending.born === 0, 'plain blooms count once');
+  ok(g.ending.value === 5 && g.ending.born === 0, 'plain blooms count once, plus the closed verse');
   const h = V.newGame('hoard-b');
   h.poem = ['ember', 'ivy', 'owl']; h.vigorous = { ivy: true }; h.bloomRecords=h.poem.map(word=>({word,grafted:word==='ivy'})); V.finish(h);
-  ok(h.ending.born === 1 && h.ending.value === 5 && h.ending.bloomed === 0, 'one born bloom is worth three: 3 words + 2 for the born = 5');
+  ok(h.ending.born === 1 && h.ending.value === 7 && h.ending.bloomed === 0, 'one born bloom is worth three: 3 words + 2 for the born + 2 for the closed verse = 7');
   const k = V.newGame('hoard-c');
   k.poem = ['ember', 'ivy', 'owl', 'elm']; k.vigorous = { ivy: true, owl: true }; k.bloomRecords=k.poem.map(word=>({word,grafted:word==='ivy'||word==='owl'})); V.finish(k);
-  ok(k.ending.value === 8 && k.ending.title === 'The hoard sings', 'born blooms lift the title: 4 words + 2 born x2 = 8 = The hoard sings');
+  ok(k.ending.value === 12 && k.ending.title === 'The hoard sings', 'born blooms lift the title: 4 words + 2 born x2 + 2 closed x2 = 12 = The hoard sings');
   const dup = V.newGame('hoard-e');
   dup.poem = ['salt','salt','salt','salt','salt','salt']; dup.bloomRecords = dup.poem.map(word=>({word,grafted:false})); V.finish(dup);
   ok(dup.ending.value === 1 && dup.ending.title === 'Almost nothing', 'six blooms of one word are worth one word');
