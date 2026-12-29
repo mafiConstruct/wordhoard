@@ -573,7 +573,7 @@
     const closed = closedVerseCount(state);
     const value = distinct.length + born * 2 + closed * 2;
     let title;
-    if (value >= 12 && closed >= 2) title = 'The hoard sings';
+    if (value >= 10 && closed >= 1) title = 'The hoard sings';
     else if (value >= 5) title = 'Just enough';
     else if (state.poem.length >= 1) title = 'Almost nothing';
     else title = 'Silence';
