@@ -468,6 +468,58 @@
     return hero ? heroLine(state, hero) : null;
   }
 
+  // --- el poema como forma -------------------------------------------------
+  // Un verso lleva hasta dos palabras. Cierra cuando sus dos palabras son de la
+  // misma familia o cuando junta 16 letras: ahí el deshielo lo cuenta como
+  // verso cerrado y le paga dos al valor. Las palabras raras van sueltas.
+  const VERSE_WORDS = 2, VERSE_LETTERS = 16;
+  const THEME_ORDER = ['flame', 'tide', 'leaf', 'loam', 'night', 'wing', 'stone'];
+
+  function verseClosed(ws) {
+    const letters = ws.join('').length;
+    if (letters >= VERSE_LETTERS) return true;
+    if (ws.length < VERSE_WORDS) return false;
+    const fams = ws.map(w => familyOf(w));
+    return fams.some((f, i) => fams.indexOf(f) !== i);
+  }
+
+  function groupVerses(state) {
+    const kept = [];
+    for (const w of state.poem) if (!kept.includes(w)) kept.push(w);
+    const hero = kept.find(w => state.bloomRecords.some(r => r.word === w && r.scarred));
+    const bornRecord = state.bloomRecords.find(record => record.grafted && record.parents && kept.includes(record.word));
+    const bornChild = bornRecord ? bornRecord.word : null;
+    const words = kept.filter(w => w !== hero && w !== bornChild).slice(0, 9);
+    const groups = [];
+    const rares = [];
+    const byTheme = {};
+    for (const w of words) {
+      if (RARE.includes(w)) { rares.push(w); continue; }
+      const t = state.bloomRecords.find(r => r.word === w)?.theme || themeOf(w, state);
+      (byTheme[t] = byTheme[t] || []).push(w);
+    }
+    let verse = [];
+    const pushVerse = () => { if (verse.length) { groups.push(verse); verse = []; } };
+    for (const t of THEME_ORDER) {
+      const group = byTheme[t];
+      if (!group) continue;
+      group.sort((a, b) => a.length - b.length);
+      for (const w of group) {
+        if (verse.length >= VERSE_WORDS) pushVerse();
+        verse.push(w);
+      }
+    }
+    pushVerse();
+    return {
+      kept, hero, bornRecord, bornChild, words, rares, groups,
+      themed: groups.map(g => g.join(', ')),
+      closed: groups.map(verseClosed),
+      closedCount: groups.filter(verseClosed).length,
+    };
+  }
+
+  function closedVerseCount(state) { return groupVerses(state).closedCount; }
+
   function composePoem(state) {
     // a word that bloomed anywhere is saved, even if another copy of it died:
     // winter can only keep what never bloomed
@@ -477,45 +529,9 @@
       if (lostNames.length) bleak.push(winterKeeps(lostNames));
       return bleak;
     }
-    // one line per word at most: a repeated bloom feeds the count, not the verse
-    const kept = [];
-    for (const w of state.poem) if (!kept.includes(w)) kept.push(w);
-    // the poem remembers what happened: a word that took frost and lived
-    // gets its own verse, and a born word arrives with its parents' names.
-    // Those words leave the enumeration below.
-    const hero = kept.find(w => state.bloomRecords.some(r => r.word === w && r.scarred));
-    const bornRecord = state.bloomRecords.find(record => record.grafted && record.parents && kept.includes(record.word));
-    const bornChild = bornRecord ? bornRecord.word : null;
+    const gv = groupVerses(state);
+    const { kept, hero, bornRecord, bornChild, words, themed, rares } = gv;
     const bloomedBorn = w => state.bloomRecords.some(record => record.word === w && record.grafted);
-    const words = kept.filter(w => w !== hero && w !== bornChild).slice(0, 9);
-    // verses group words that are ABOUT the same thing: one theme per verse,
-    // biggest theme first; a verse holds at most 3 words and 16 letters,
-    // short words lead to long; a born word closes its verse.
-    // rare words stand alone, after the themed verses.
-    const themed = [];
-    const rares = [];
-    const byTheme = {};
-    for (const w of words) {
-      if (RARE.includes(w)) { rares.push(w); continue; }
-      const t = state.bloomRecords.find(r => r.word === w)?.theme || themeOf(w, state);
-      (byTheme[t] = byTheme[t] || []).push(w);
-    }
-    // verses follow theme adjacency: a theme with enough words holds its own verse;
-    // small neighboring themes share one. Budget: 3 words and 16 letters per verse.
-    const THEME_ORDER = ['flame', 'tide', 'leaf', 'loam', 'night', 'wing', 'stone'];
-    let verse = [], letters = 0;
-    const pushVerse = () => { if (verse.length) { themed.push(verse.join(', ')); verse = []; letters = 0; } };
-    for (const t of THEME_ORDER) {
-      const group = byTheme[t];
-      if (!group) continue;
-      group.sort((a, b) => a.length - b.length);
-      if (verse.length && (verse.length + group.length > 3 || letters + group.join('').length > 16)) pushVerse();
-      for (const w of group) {
-        if (verse.length === 3 || letters + w.length > 16) pushVerse();
-        verse.push(w); letters += w.length;
-      }
-    }
-    pushVerse();
     const bornLast = line => {
       const ws = line.split(', ');
       if (!ws.some(w => bloomedBorn(w))) return line;
@@ -554,9 +570,10 @@
     const distinct = [...new Set(state.poem)];
     const bornWords = [...new Set(state.bloomRecords.filter(r => r.grafted).map(r => r.word))].filter(w => distinct.includes(w));
     const born = bornWords.length;
-    const value = distinct.length + born * 2;
+    const closed = closedVerseCount(state);
+    const value = distinct.length + born * 2 + closed * 2;
     let title;
-    if (value >= 8) title = 'The hoard sings';
+    if (value >= 12 && closed >= 2) title = 'The hoard sings';
     else if (value >= 5) title = 'Just enough';
     else if (state.poem.length >= 1) title = 'Almost nothing';
     else title = 'Silence';
@@ -570,7 +587,7 @@
       lines: composePoem(state),
       days: Math.min(state.day - 1, DAYS),
       bloomed: state.bloomed,
-      born, value,
+      born, value, closed,
       hero: heroVerse(state),
       grafts: state.grafts,
       lost: state.lost.length,
@@ -585,5 +602,6 @@
     traits, blend, familyOf, themeOf, plantTheme, composePoem, aliveCount, frostDamage,
     LEXICON, RARE, THEME_MAP, STAGES, BEDS, DAYS, ACTIONS_PER_DAY, frostFor, dealSky,
     mulberry32, hashStr, heroVerse, heroLine, rowEffect, rowHasTheme, EFFECT_THEMES,
+    groupVerses, closedVerseCount, verseClosed, VERSE_WORDS, VERSE_LETTERS,
   };
 });
