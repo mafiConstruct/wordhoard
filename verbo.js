@@ -344,9 +344,14 @@
         state.poem.push(p.word);
         state.bloomRecords.push({word:p.word, grafted:!!p.grafted, theme:plantTheme(p, state), scarred:!!p.scarred, frost:p.frost || 0, wet:!!p.frozeWet, sheltered:!!p.shelteredEver, dry:!!p.dryEver, biteNight:p.biteNight || 0, night:state.day, parents:p.parents ? p.parents.slice() : null});
         state.bloomed++;
-        // one bloom, one seed back: replanting a saved word is a choice,
-        // not a way to fill the garden with copies of it
-        state.pouch.push(p.word);
+        // one bloom, one seed back: si al jardín todavía le quedan palabras que
+        // no vio, la que vuelve es una de esas; si no queda ninguna, vuelve la
+        // misma de siempre. El poema deja de llenarse de copias.
+        let semilla = p.word;
+        if (state.windStock.length) {
+          semilla = state.windStock.splice(Math.floor(state.rng() * state.windStock.length), 1)[0];
+        }
+        state.pouch.push(semilla);
         // a wing word calls one more seed at dawn: the row that sang pays back
         if (plantTheme(p, state) === 'wing' && state.windStock.length) {
           const extra = state.windStock.splice(Math.floor(state.rng() * state.windStock.length), 1)[0];
@@ -578,7 +583,7 @@
     const closed = closedVerseCount(state);
     const value = distinct.length + born * 2 + closed * 2;
     let title;
-    if (value >= 10 && closed >= 1) title = 'The hoard sings';
+    if (value >= 14 && closed >= 1) title = 'The hoard sings';
     else if (value >= 5) title = 'Just enough';
     else if (state.poem.length >= 1) title = 'Almost nothing';
     else title = 'Silence';
