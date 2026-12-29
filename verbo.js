@@ -201,14 +201,18 @@
     // to spend a night for less than it costs. See DECISIONS 2026-11-30 and 2026-12-28.
     if (A.grafted || B.grafted) { say(state, 'a born word will not take a second graft; let it bloom.'); return null; }
     const w = blend(A.word, B.word);
-    state.beds[bedA] = null; state.beds[bedB] = null;
+    // a cutting, not the plant: both parents stay in their bed one stage behind,
+    // keeping their water, their health and their frost. Measured: with the old
+    // rule (both plants gone) grafting every time cost four flowers for one word.
+    const cortar = p => { p.stage = Math.max(0, p.stage - 1); p.progress = p.stage * stageCost(p.traits); };
+    cortar(A); cortar(B);
     state.pouch.push(w);
     state.vigorous[w] = true;
     state.parents[w] = [A.word, B.word];
     state.bornThemes[w] = plantTheme(A, state); // a born word keeps its first parent's theme
     state.grafts++;
     state.actions -= 2;
-    say(state, 'you grafted «' + A.word + '» with «' + B.word + '»: «' + w + '» was born, a new and vigorous word.');
+    say(state, 'you took a cutting from «' + A.word + '» and «' + B.word + '»: «' + w + '» was born, and both keep growing.');
     // the first born word teaches the line: a born word is a stem too
     if (state.grafts === 1) say(state, 'A born word is vigorous: it starts with a head start and blooms fast.');
     return w;

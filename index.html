@@ -1443,7 +1443,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
         }).join('') + '<small>No graft cost. Keep tending both.</small></section>' +
         '<section><strong>GRAFT INTO «' + born + '»</strong><span class="graft-line">3 value / bloom<br>~' + blit + ' lit + watered night' + (blit === 1 ? '' : 's') + ' after planting' +
         '<meter min="0" max="' + (V.stageCost(bt) * 4) + '" value="2" aria-label="new graft growth head start"></meter></span>' +
-        '<small>Both parents go. Costs 2 actions, then 1 to plant. Progress bars show growth already earned. Estimates assume care. Frost may still kill. The first word lends its head and its nature — swap the picks to grow the other child.</small></section></div>' +
+        '<small>Both parents stay, a stage behind, keeping their water and health. Costs 2 actions, then 1 to plant. Progress bars show growth already earned. Estimates assume care. Frost may still kill. The first word lends its head and its nature — swap the picks to grow the other child.</small></section></div>' +
         '<span class="graft-now">' + (g.actions === 3
           ? 'THIS NIGHT: graft + plant uses all 3 actions. The child starts dry: no growth tonight, and no action left for light or shelter.'
           : 'THIS NIGHT: graft uses your last 2 actions. The child stays safe in the pouch; you cannot plant it until tomorrow.') + '</span>';
@@ -1613,7 +1613,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       msg = 'shelter armed — click each glowing word; the frost would hurt it tonight.';
     } else if (modo === 'injertar' && injertoSel.length === 2 && g.beds[injertoSel[0]] && g.beds[injertoSel[1]]) {
       const ga = g.beds[injertoSel[0]].word, gb = g.beds[injertoSel[1]].word, gc = V.blend(ga, gb);
-      msg = '«' + ga + '» + «' + gb + '» = «' + gc + '» — both parents go, their beds free up, and «' + gc + '» joins the pouch vigorous. Each bloom of it adds 3 hoard value, instead of 1. It must be planted and tended first. press graft again to confirm; click a chosen word to let it go.';
+      msg = '«' + ga + '» + «' + gb + '» = «' + gc + '» — a cutting from each: both parents stay in their beds a stage behind, and «' + gc + '» joins the pouch vigorous. Each bloom of it adds 3 hoard value, instead of 1. It must be planted and tended first. press graft again to confirm; click a chosen word to let it go.';
     } else if (modo === 'injertar' && injertoSel.length === 1 && g.beds[injertoSel[0]]) {
       msg = '«' + g.beds[injertoSel[0]].word + '» selected — click a second glowing word; they merge into a word that never existed.';
     } else if (modo === 'injertar' && plants.length) {
@@ -1731,7 +1731,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   }
 
   // the graft commits here, after the player has seen the child and the cost:
-  // both parents go, the beds free up, the newborn joins the pouch vigorous
+  // both parents keep growing a stage behind, the newborn joins the pouch vigorous
   function confirmarInjerto() {
     if (modo !== 'injertar' || injertoSel.length !== 2 || g.actions < 2) return;
     const A = g.beds[injertoSel[0]], B = g.beds[injertoSel[1]];
@@ -1740,8 +1740,6 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     const antesInjerto = fotoEstado();
     const born = V.graft(g, injertoSel[0], injertoSel[1]);
     if (!born) { injertoSel = []; render(); return; }
-    graftEchoes[injertoSel[0]] = { a: pa, b: pb, w: born };
-    graftEchoes[injertoSel[1]] = { a: pa, b: pb, w: born };
     if (corrida) { corrida.actions.push(['g', injertoSel[0], injertoSel[1]]); guardarCorrida(); }
     injertoSel = [];
     // hand the newborn to the player: already selected, plant mode armed
