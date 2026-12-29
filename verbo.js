@@ -609,6 +609,27 @@
     return p.word;
   }
 
+  // the winter's own name: two words of its poem, from the two themes it leans
+  // on most, joined by "and". It is a name only: it never touches the value.
+  function winterName(state) {
+    const poem = state.poem || [];
+    if (!poem.length) return null;
+    const cuenta = new Map();
+    const primero = new Map();
+    poem.forEach(w => {
+      const t = themeOf(w, state);
+      cuenta.set(t, (cuenta.get(t) || 0) + 1);
+      if (!primero.has(t)) primero.set(t, w);
+    });
+    const temas = [...cuenta.keys()].sort((a, b) => (cuenta.get(b) - cuenta.get(a)) || a.localeCompare(b));
+    const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+    if (temas.length === 1 || poem.length === 1) {
+      const uno = primero.get(temas[0]);
+      return poem.length === 1 ? cap(poem[0]) : cap(uno);
+    }
+    return cap(primero.get(temas[0])) + ' and ' + cap(primero.get(temas[1]));
+  }
+
   function finish(state) {
     state.over = true;
     const fams = new Set(state.poem.map(w => traits(w).fam)).size;
@@ -632,6 +653,7 @@
     else if (!state.poem.length && lostUniq > 0) subtitle = 'only the names of the dead';
     state.ending = {
       title,
+      name: winterName(state),
       subtitle,
       lines: composePoem(state),
       days: Math.min(state.day - 1, DAYS),
@@ -651,6 +673,6 @@
     traits, blend, familyOf, themeOf, plantTheme, composePoem, aliveCount, frostDamage,
     LEXICON, RARE, THEME_MAP, STAGES, BEDS, DAYS, ACTIONS_PER_DAY, frostFor, dealSky,
     mulberry32, hashStr, heroVerse, heroLine, rowEffect, rowHasTheme, EFFECT_THEMES,
-    groupVerses, closedVerseCount, closedThemeCount, verseClosed, VERSE_WORDS, VERSE_LETTERS,
+    groupVerses, closedVerseCount, closedThemeCount, verseClosed, VERSE_WORDS, VERSE_LETTERS, winterName,
   };
 });
