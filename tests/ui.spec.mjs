@@ -2776,3 +2776,107 @@ test('a 40-character name fits the shelf row on a phone', async ({ page }) => {
   expect(m.documento).toBe(false);
   expect(m.alto).toBeGreaterThan(14); // envuelve en dos líneas en vez de cortarse
 });
+
+// ── salto 12: el nombre en todos lados ─────────────────────────────────────
+const ESTANTE_CON_NOMBRE = [
+  { code: 'seed-6fluwl', at: '2026-12-29T07:00:00.000Z', local: 'Dec 29, 2026, 07:00 AM', title: 'The hoard sings', name: 'the winter of the grey flock', metric: 2, value: 21, bloomed: 6, grafts: 0, lines: ['a line', 'b line'] },
+  { code: 'seed-viejo1', at: '2026-12-28T07:00:00.000Z', local: 'Dec 28, 2026, 07:00 AM', title: 'Just enough', metric: 2, value: 5, bloomed: 2, grafts: 0, lines: ['c line', 'd line'] },
+];
+
+async function inicioConCarga(page, desde) {
+  await page.goto('/index.html');
+  await page.evaluate(({ desde, estante }) => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify(estante));
+    localStorage.setItem('wordhoard.carry', JSON.stringify({ word: 'flock', from: desde }));
+  }, { desde, estante: ESTANTE_CON_NOMBRE });
+  await page.reload();
+}
+
+test('the start line names the winter the carried word comes from', async ({ page }) => {
+  await inicioConCarga(page, 'seed-6fluwl');
+  await expect(page.locator('#llevar-inicio')).toHaveText('carrying «flock» from «the winter of the grey flock» into this one');
+});
+
+test('an old shelf entry without a name keeps the seed code on the start line', async ({ page }) => {
+  await inicioConCarga(page, 'seed-viejo1');
+  await expect(page.locator('#llevar-inicio')).toHaveText('carrying «flock» from the winter of seed-viejo1 into this one');
+});
+
+test('the replay button says the winter name, and the seed words when there is none', async ({ page }) => {
+  await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
+  await expect(page.locator('#repetir-siembra')).toHaveText('replay «fire and clod»');
+  await page.fill('#final-nombre-campo', 'la nieve de piedra');
+  await page.locator('#final-nombre-campo').blur();
+  await expect(page.locator('#repetir-siembra')).toHaveText('replay «la nieve de piedra»');
+  // vaciar el campo devuelve el generado, nunca deja el botón sin palabras
+  await page.fill('#final-nombre-campo', '');
+  await page.locator('#final-nombre-campo').blur();
+  await expect(page.locator('#repetir-siembra')).toHaveText('replay «fire and clod»');
+  // el respaldo del código sigue escrito en el botón: sin nombre, no queda vacío
+  const plantilla = await page.evaluate(async () => (await fetch('index.html')).text());
+  expect(plantilla).toContain('<button id="repetir-siembra">replay this seed</button>');
+});
+
+test('the shared shelf text puts the name in front of the code and keeps the code', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await inicioConCarga(page, 'seed-6fluwl');
+  await page.locator('#estante .estante-copiar').click();
+  await page.waitForTimeout(300);
+  const texto = await page.evaluate(() => navigator.clipboard.readText());
+  expect(texto.startsWith('WORDHOARD-SHELF-1\n')).toBe(true);
+  const lista = JSON.parse(texto.split('\n')[1]);
+  expect(lista[0].name).toBe('the winter of the grey flock');
+  expect(lista[0].code).toBe('seed-6fluwl');
+  expect(texto.indexOf('"name"')).toBeLessThan(texto.indexOf('"code"'));
+  expect(lista[1].name).toBeUndefined();
+  expect(lista[1].code).toBe('seed-viejo1');
+});
+
+test('the saved card draws the name under a smaller seed code', async ({ page }) => {
+  await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
+  await page.fill('#final-nombre-campo', 'la nieve de piedra');
+  await page.locator('#final-nombre-campo').blur();
+  await page.waitForTimeout(300);
+  // escuchar lo que la tarjeta dibuja: el nombre tiene que estar, debajo del código
+  await page.evaluate(() => {
+    window.__dibujado = [];
+    const orig = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (t, ...resto) { window.__dibujado.push(String(t)); return orig.call(this, t, ...resto); };
+  });
+  await page.click('#mas-final');
+  await page.click('#tarjeta-cosecha');
+  await expect(page.locator('#tarjeta-caja img')).toBeVisible();
+  const card = await page.evaluate(() => ({ src: document.querySelector('#tarjeta-caja img').src.slice(0, 22), llamadas: window.__dibujado }));
+  expect(card.src).toBe('data:image/png;base64,');
+  const codigo = card.llamadas.findIndex(t => t.startsWith('seed: seed-'));
+  const nombre = card.llamadas.findIndex(t => t === '«la nieve de piedra»');
+  expect(codigo).toBeGreaterThan(-1);
+  expect(nombre).toBeGreaterThan(codigo); // el nombre va debajo del código
+});
+
+test('a 40-character name on the start line and the shelf fits a 390 px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'seed-largo1', at: '2026-12-29T07:00:00.000Z', local: 'Dec 29, 2026, 07:00 AM', title: 'The hoard sings', name: 'x'.repeat(40), metric: 2, value: 21, bloomed: 6, grafts: 0, lines: ['a line', 'b line'] },
+    ]));
+    localStorage.setItem('wordhoard.carry', JSON.stringify({ word: 'flock', from: 'seed-largo1' }));
+  });
+  await page.reload();
+  await expect(page.locator('#llevar-inicio')).toContainText('from «' + 'x'.repeat(40) + '»');
+  const m = await page.evaluate(() => {
+    const linea = document.getElementById('llevar-inicio');
+    const fila = document.querySelector('#estante .deshielo');
+    return {
+      documento: document.documentElement.scrollWidth - window.innerWidth,
+      lineaAlto: Math.round(linea.getBoundingClientRect().height),
+      lineaDentro: linea.getBoundingClientRect().right <= window.innerWidth + 1,
+      filaDentro: fila.getBoundingClientRect().right <= window.innerWidth + 1,
+    };
+  });
+  expect(m.documento).toBeLessThanOrEqual(0);
+  expect(m.lineaDentro).toBe(true);
+  expect(m.filaDentro).toBe(true);
+  expect(m.lineaAlto).toBeGreaterThan(28); // envuelve en varias líneas en vez de cortarse
+});

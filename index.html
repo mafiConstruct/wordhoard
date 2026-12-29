@@ -2216,8 +2216,20 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     x.font = '28px ' + MONO; x.fillStyle = '#9cc8a0';
     for (const l of statsLines) { y += 38; x.fillText(l, W / 2, y); }
     y += 40;
-    x.font = '26px ' + MONO; x.fillStyle = '#4f7a52';
+    // the name the player wrote lives on the shelf, not on the ending drawn here:
+    // read it back so the card matches the line and the button
+    let nombreTarjeta = e.name || '';
+    try {
+      const fila = leerEstante().find(x => x.at === ultimoDeshielo);
+      if (fila && typeof fila.name === 'string' && fila.name.trim()) nombreTarjeta = fila.name.trim();
+    } catch (_) {}
+    x.font = '22px ' + MONO; x.fillStyle = '#4f7a52';
     x.fillText('seed: ' + e.code, W / 2, y);
+    if (nombreTarjeta) {
+      y += 38;
+      x.font = '30px ' + MONO; x.fillStyle = '#9cc8a0';
+      x.fillText('\u00ab' + nombreTarjeta + '\u00bb', W / 2, y);
+    }
     x.font = '22px ' + MONO;
     x.fillText('maficonstruct.itch.io/wordhoard', W / 2, H - 74);
 
@@ -2401,13 +2413,28 @@ function borrarLlevar() {
   try { localStorage.removeItem(CARRY_KEY); } catch (_) {}
   pintarLlevarInicio();
 }
+// the winter's name, looked up by the seed it came from: the newest entry wins
+// the replay button's words: the winter's name when there is one, the seed's
+// promise when there is not, so the button is never blank
+function etiquetaRepetir(nombre) {
+  const n = typeof nombre === 'string' ? nombre.trim() : '';
+  return n ? 'replay «' + n + '»' : 'replay this seed';
+}
+function nombreDeInvierno(code) {
+  if (!code) return '';
+  try {
+    const e = leerEstante().find(x => x.code === code && typeof x.name === 'string' && x.name.trim());
+    return e ? e.name.trim() : '';
+  } catch (_) { return ''; }
+}
 function pintarLlevarInicio() {
   const p = document.getElementById('llevar-inicio');
   if (!p) return;
   const c = leerLlevar();
   if (!c) { p.hidden = true; p.textContent = ''; return; }
   p.hidden = false;
-  p.textContent = 'carrying «' + c.word + '»' + (c.from ? ' from the winter of ' + c.from : '') + ' into this one';
+  const nombreDe = c.from ? nombreDeInvierno(c.from) : '';
+  p.textContent = 'carrying «' + c.word + '»' + (c.from ? (nombreDe ? ' from «' + nombreDe + '»' : ' from the winter of ' + c.from) : '') + ' into this one';
 }
 
 function estanteDisponible() {
@@ -2436,6 +2463,10 @@ function guardarNombreDelInvierno() {
     if (i < 0) return;
     if (nombre) list[i].name = nombre; else delete list[i].name;
     localStorage.setItem(ESTANTE_KEY, JSON.stringify(recortarEstante(list)));
+    // the replay button follows the name as it is written, so the line and the
+    // button never disagree about what this winter is called
+    const repetir = document.getElementById('repetir-siembra');
+    if (repetir) repetir.textContent = etiquetaRepetir(nombre);
     pintarEstante();
   } catch (_) {}
 }
@@ -2483,7 +2514,13 @@ function escapar(t) {
   return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 function textoEstante() {
-  return ESTANTE_PREFIX + '\n' + JSON.stringify(leerEstante());
+  // the name goes in front of the code: the name is what the player reads, the
+  // code is what replays the winter, so both travel and neither is lost
+  const conNombre = leerEstante().map(e => {
+    const { code, name, ...resto } = e;
+    return name ? Object.assign({ name, code }, resto) : Object.assign({ code }, resto);
+  });
+  return ESTANTE_PREFIX + '\n' + JSON.stringify(conNombre);
 }
 function entradaValida(e) {
   if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
@@ -2802,6 +2839,9 @@ function mostrarFinal() {
       nombre.textContent = e.name ? '«' + e.name + '»' : '';
       nombre.hidden = !e.name;
     }
+    // the replay button says the winter's name, not the seed it came from
+    const repetir = $('repetir-siembra');
+    if (repetir) repetir.textContent = etiquetaRepetir(e.name);
     // the name is the player's to change: the field opens with the generated one
     const campo = $('final-nombre-campo'), etiqueta = $('final-nombre-etiqueta');
     if (campo) {
