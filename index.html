@@ -357,6 +357,8 @@ header .datos #codigo { white-space: nowrap; }
 #pantalla-final #lamina-deshielo { width: 100%; max-width: 100%; margin: 2px 0 12px; }
 #pantalla-final #lamina-deshielo svg { display: block; width: 100%; height: 120px; }
 @media (max-width: 620px) { #pantalla-final #lamina-deshielo svg { height: 84px; } }
+#pantalla-final .nombre-invierno { font-size: 15px; font-style: italic; color: var(--bright); margin: 2px 0 6px; letter-spacing: .02em; }
+#pantalla-final .nombre-invierno[hidden] { display: none !important; }
 #pantalla-final .poema { font-size: 16px; line-height: 1.65; margin: 4px 0 10px; }
 #pantalla-final #final-jardin { margin: 0 0 10px; gap: 6px 12px; }
 #pantalla-final #final-jardin .final-flor svg, #pantalla-final #final-jardin .final-marchita svg { width: 30px; height: 40px; }
@@ -430,6 +432,7 @@ header .datos #codigo { white-space: nowrap; }
 #estante-final .estante-transfer[hidden], #fila-mas[hidden], #estante .estante-pegar[hidden] { display: none !important; }
 #estante .entrada, #estante-final .entrada { display: flex; gap: 6px; align-items: stretch; }
 #estante .entrada .deshielo, #estante-final .entrada .deshielo { flex: 1 1 auto; min-width: 0; }
+#estante .deshielo .nombre, #estante-final .deshielo .nombre { color: #cfe6cf; font-style: italic; }
 #estante .deshielo .valor, #estante-final .deshielo .valor { color: #86b58a; white-space: nowrap; }
 #estante .deshielo:disabled, #estante-final .deshielo:disabled { color: #7a7264; cursor: default; }
 #estante .poema-toggle, #estante-final .poema-toggle { flex: 0 0 auto; font-size: 11px; letter-spacing: .04em;
@@ -671,6 +674,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   <div class="tarjeta">
     <h2 id="final-titulo"></h2>
     <div class="sub" id="final-sub"></div>
+    <div class="nombre-invierno" id="final-nombre" hidden></div>
     <div class="sub" id="final-clave"></div>
 <div id="lamina-deshielo" aria-hidden="true">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 160" preserveAspectRatio="xMidYMid meet" role="img" aria-label="el jardín después del último hielo">
@@ -2401,6 +2405,7 @@ function guardarDeshielo(e) {
       at: ahora.toISOString(),
       local: ahora.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
       title: e.title,
+      name: e.name || null,
       themes: Object.fromEntries(e.lines.map(l => [l, rotuloDeVerso(l, g)]).filter(([, t]) => t)),
       metric: 2,
       value: e.value,
@@ -2452,6 +2457,7 @@ function entradaValida(e) {
     bloomed: num(e.bloomed) || 0,
     grafts: num(e.grafts) || 0,
   };
+  if (typeof e.name === 'string' && e.name.length > 0 && e.name.length <= 40) out.name = e.name;
   if (e.metric === 2) out.metric = 2;
   // the hero verse travels with the entry, so a shelf read back from text keeps
   // its FROST label without the line having to say "frost"
@@ -2591,7 +2597,10 @@ function pintarEstante() {
       // an entry without a code still shows, it just cannot be played
       b.disabled = !jugable;
       b.dataset.code = code;
-      b.innerHTML = '<span class="fecha">' + escapar(fecha) + '</span><span class="semilla">' + escapar(code || 'no seed code') + '</span><span class="valor">value ' + (e.value || 0) + '</span><span class="titulo">' + escapar(e.title) + '</span>';
+      const nombre = typeof e.name === 'string' && e.name.trim() ? e.name.trim() : '';
+      b.innerHTML = '<span class="fecha">' + escapar(fecha) + '</span><span class="semilla">' + escapar(code || 'no seed code') + '</span>'
+        + (nombre ? '<span class="nombre">«' + escapar(nombre) + '»</span>' : '')
+        + '<span class="valor">value ' + (e.value || 0) + '</span><span class="titulo">' + escapar(e.title) + '</span>';
       b.setAttribute('aria-label', (jugable ? 'play this winter again: seed ' + code : 'no seed code, cannot be played') +
         ', ' + (e.value || 0) + ' hoard value, ' + escapar(e.title) +
         (enCurso ? ' · starting here discards your unfinished winter' : ''));
@@ -2742,6 +2751,12 @@ function mostrarFinal() {
   }
     const e = g.ending;
     $('final-titulo').textContent = e.title;
+    // the winter's own name, above its poem: two of its words, from two themes
+    const nombre = $('final-nombre');
+    if (nombre) {
+      nombre.textContent = e.name ? '«' + e.name + '»' : '';
+      nombre.hidden = !e.name;
+    }
     const fs = $('final-sub');
     if (e.subtitle) { fs.textContent = e.subtitle; fs.style.display = ''; } else { fs.style.display = 'none'; }
     // the poem the winter earned rises verse by verse, not as a dumped page

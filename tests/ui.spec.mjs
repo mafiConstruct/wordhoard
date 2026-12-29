@@ -2637,3 +2637,47 @@ test('the best thaw never falls off the shelf when it fills', async ({ page }) =
   expect(estado.segundoViejo).toBe(false);
 });
 
+
+// ── salto 10: cada invierno tiene nombre ───────────────────────────────────
+test('a winter with flowers shows its name above the poem, from two of its themes', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const s = original(code || 'seed-2xk5l0');
+      s.pouch = ['lantern', 'lantern', 'crow', 'crow', 'moss'];
+      s.sky = new Array(14).fill(0); s.forecast = 0;
+      s.poem = ['fire', 'clod', 'moss', 'fire']; s.bloomed = 4;
+      return s;
+    };
+  });
+  await page.fill('#entrada-siembra', 'seed-2xk5l0');
+  await page.click('#comenzar');
+  for (let n = 0; n < 14; n++) { await page.click('#noche'); await page.waitForTimeout(50); }
+  const nombre = page.locator('#final-nombre');
+  await expect(nombre).toBeVisible();
+  // fire is flame and clod is loam: two themes, and fire comes first in the poem
+  await expect(nombre).toHaveText('«Fire and Clod»');
+  await expect(page.locator('#final-titulo')).toBeVisible(); // the hoard's title stays below
+});
+
+test('the shelf entry carries the name between the seed and the value', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'seed-uno', at: '2026-12-28T10:00:00.000Z', local: '28 Dec', title: 'The hoard sings', name: 'Moss and talon', metric: 2, value: 21, bloomed: 6, grafts: 0, lines: ['a line', 'b line'] },
+      { code: 'vieja-1', at: '2026-12-27T10:00:00.000Z', local: '27 Dec', title: 'Just enough', metric: 2, value: 5, bloomed: 2, grafts: 0, lines: ['c line', 'd line'] },
+    ]));
+  });
+  await page.reload();
+  const filas = page.locator('#estante .deshielo');
+  await expect(filas.nth(0).locator('.nombre')).toHaveText('«Moss and talon»');
+  const texto = await filas.nth(0).innerText();
+  expect(texto.indexOf('seed-uno')).toBeLessThan(texto.indexOf('«Moss and talon»'));
+  expect(texto.indexOf('«Moss and talon»')).toBeLessThan(texto.indexOf('value 21'));
+  // an entry without a name shows the final title and never an empty line
+  await expect(filas.nth(1).locator('.nombre')).toHaveCount(0);
+  await expect(filas.nth(1)).toContainText('Just enough');
+  await page.reload();
+  await expect(page.locator('#estante .deshielo').nth(0).locator('.nombre')).toHaveText('«Moss and talon»');
+});
