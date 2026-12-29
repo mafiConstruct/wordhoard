@@ -2536,7 +2536,7 @@ test('the thaw carries exactly one bloomed word into the next winter', async ({ 
   await expect(page.locator('#llevar-opciones [role="radio"]')).toHaveCount(1);
   await expect(page.locator('#llevar-opciones [role="radio"][aria-checked="true"]')).toHaveCount(1);
   await expect(page.locator('#llevar-opciones [role="radio"]').first()).toHaveText('«lantern»');
-  await expect(page.locator('#llevar-nota')).toContainText('from the winter of');
+  await expect(page.locator('#llevar-nota')).toContainText('marked from');
   await page.reload();
   await expect(page.locator('#llevar-inicio')).toBeVisible();
   await expect(page.locator('#llevar-inicio')).toContainText('carrying «lantern»');
@@ -2544,7 +2544,7 @@ test('the thaw carries exactly one bloomed word into the next winter', async ({ 
   await page.click('#comenzar');
   const primera = page.locator('#semillas > .semilla').first();
   await expect(primera.locator('.palabra-semilla')).toHaveText('lantern');
-  await expect(primera.locator('.llevada')).toContainText('from the winter of');
+  await expect(primera.locator('.llevada')).toContainText('from «');
   const franja = await page.locator('#poema-en-curso').boundingBox();
   expect(Math.round(franja.height)).toBe(92);
   const acciones = await page.locator('#caja-acciones').boundingBox();
@@ -2879,4 +2879,93 @@ test('a 40-character name on the start line and the shelf fits a 390 px phone', 
   expect(m.lineaDentro).toBe(true);
   expect(m.filaDentro).toBe(true);
   expect(m.lineaAlto).toBeGreaterThan(28); // envuelve en varias líneas en vez de cortarse
+});
+
+// ── salto 13: el nombre hasta el final ─────────────────────────────────────
+const INVIERNO_CON_NOMBRE = { code: 'seed-6fluwl', at: '2026-12-29T07:00:00.000Z', local: 'Dec 29, 2026, 07:00 AM', title: 'The hoard sings', name: 'the grey flock winter', metric: 2, value: 21, bloomed: 6, grafts: 0, lines: ['a line', 'b line'] };
+
+async function partidaConCarga(page, entrada) {
+  await page.goto('/index.html');
+  await page.evaluate(({ entrada }) => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify(entrada ? [entrada] : []));
+    localStorage.setItem('wordhoard.carry', JSON.stringify({ word: 'lantern', from: 'seed-6fluwl' }));
+  }, { entrada });
+  await page.fill('#entrada-siembra', 'seed-6fluwl');
+  await page.click('#comenzar');
+  await page.waitForTimeout(200);
+}
+
+test('the carried word in the pouch says the winter name, not the seed', async ({ page }) => {
+  await partidaConCarga(page, INVIERNO_CON_NOMBRE);
+  const marca = page.locator('#semillas .llevada').first();
+  await expect(marca).toHaveText('from «the grey flock winter»');
+});
+
+test('an old shelf without a name keeps the seed code in the pouch', async ({ page }) => {
+  await partidaConCarga(page, null);
+  await expect(page.locator('#semillas .llevada').first()).toHaveText('from the winter of seed-6fluwl');
+});
+
+test('the thaw note marks the word from the winter name', async ({ page }) => {
+  // el estante tiene que estar antes de que el deshielo escriba la nota
+  await page.goto('/index.html');
+  await page.evaluate(() => {
+    localStorage.setItem('wordhoard.thaws', JSON.stringify([
+      { code: 'seed-2xk5l0', at: '2026-12-29T07:00:00.000Z', local: 'Dec 29, 2026, 07:00 AM', title: 'The hoard sings', name: 'the grey flock winter', metric: 2, value: 21, bloomed: 4, grafts: 0, lines: ['a', 'b'] },
+    ]));
+    const original = VERBO.newGame;
+    VERBO.newGame = code => {
+      const s = original(code || 'seed-2xk5l0');
+      s.pouch = ['lantern', 'lantern', 'crow', 'crow', 'moss'];
+      s.sky = new Array(14).fill(0); s.forecast = 0;
+      s.poem = ['fire', 'clod', 'moss', 'fire']; s.bloomed = 4;
+      return s;
+    };
+  });
+  await page.fill('#entrada-siembra', 'seed-2xk5l0');
+  await page.click('#comenzar');
+  for (let n = 0; n < 14; n++) { await page.click('#noche'); await page.waitForTimeout(40); }
+  await expect(page.locator('#llevar-nota')).toHaveText('it goes first in the next pouch, marked from «the grey flock winter».');
+});
+
+test('the thaw note falls back to the seed code without a name', async ({ page }) => {
+  await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
+  await expect(page.locator('#llevar-nota')).toContainText('marked from the winter of seed-');
+});
+
+test('copy the poem puts the winter name in front of the seed and keeps the seed', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
+  await page.fill('#final-nombre-campo', 'the grey flock winter');
+  await page.locator('#final-nombre-campo').blur();
+  await page.waitForTimeout(200);
+  await page.click('#mas-final');
+  await page.click('#copiar-poema');
+  await page.waitForTimeout(400);
+  const texto = await page.evaluate(() => navigator.clipboard.readText());
+  expect(texto).toContain('«the grey flock winter» · seed: seed-2xk5l0 — WORDHOARD');
+});
+
+test('copy the poem keeps the plain seed line when there is no name', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await deshieloConNombre(page, ['fire', 'clod', 'moss', 'fire']);
+  await page.evaluate(() => localStorage.removeItem('wordhoard.thaws'));
+  await page.click('#mas-final');
+  await page.click('#copiar-poema');
+  await page.waitForTimeout(400);
+  const texto = await page.evaluate(() => navigator.clipboard.readText());
+  expect(texto).toMatch(/seed: seed-2xk5l0 — WORDHOARD$/);
+});
+
+test('a 40-character name in the pouch mark fits a 390 px phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await partidaConCarga(page, Object.assign({}, INVIERNO_CON_NOMBRE, { name: 'x'.repeat(40) }));
+  const m = await page.evaluate(() => {
+    const marca = document.querySelector('#semillas .llevada');
+    return { texto: marca.textContent, documento: document.documentElement.scrollWidth - window.innerWidth, dentro: marca.getBoundingClientRect().right <= window.innerWidth + 1, alto: Math.round(marca.getBoundingClientRect().height) };
+  });
+  expect(m.texto).toBe('from «' + 'x'.repeat(40) + '»');
+  expect(m.documento).toBeLessThanOrEqual(0);
+  expect(m.dentro).toBe(true);
+  expect(m.alto).toBeGreaterThan(14); // envuelve, no se corta
 });

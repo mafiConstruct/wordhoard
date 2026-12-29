@@ -323,7 +323,8 @@ body { align-items: flex-start; }
 :root { --dim: #86b58a; }
 button, .overlay input { min-height: 44px; }
 #acciones button { min-width: 44px; padding: 8px 14px; }
-#bolsa .semilla { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; margin: 3px 6px 3px 0; font-size: 14px; }
+#bolsa .semilla { display: inline-flex; align-items: center; flex-wrap: wrap; max-width: 100%; min-width: 0; min-height: 44px; padding: 6px 12px; margin: 3px 6px 3px 0; font-size: 14px; }
+  #bolsa .semilla .llevada { flex-basis: 100%; overflow-wrap: anywhere; }
 .reglas summary { padding: 14px 8px; min-height: 44px; }
 .cama .vacia { color: #6f9a72; }
 .cama .estado { color: #9cc8a0; font-size: 13px; }
@@ -530,15 +531,15 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
   .cama .planta { width: min(110px, 88%); height: 62px; margin-bottom: 0; }
   #bolsa .semilla .aporte { margin-left: 7px; font-size: 10px; letter-spacing: .06em; color: #9cc8a0; }
   #bolsa .semilla .aporte.repetida { color: #6f8f72; }
-  #bolsa .semilla .llevada { display: block; font-size: 10px; letter-spacing: .06em; color: #c9b3d6; margin-top: 2px; }
+  #bolsa .semilla .llevada { display: block; font-size: 10px; letter-spacing: .06em; color: #c9b3d6; margin-top: 2px; overflow-wrap: anywhere; }
   /* the thaw offers one control: exactly one word comes with you into the next winter */
   #llevar-final { margin: 10px 0 2px; }
   #llevar-final .llevar-titulo { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #9cc8a0; margin-bottom: 6px; }
   #llevar-final .llevar-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
   #llevar-final .llevar-chip { font: inherit; font-size: 13px; color: var(--txt); background: #12201a; border: 1px solid var(--line); border-radius: 3px; padding: 4px 10px; min-height: 32px; cursor: pointer; }
   #llevar-final .llevar-chip[aria-checked="true"] { border-color: var(--bright); color: var(--bright); background: #1b2f24; }
-  #llevar-final .llevar-nota { font-size: 11px; color: #86b58a; margin-top: 6px; }
-  .llevar-inicio { font-size: 12px; color: #9cc8a0; margin: 6px 0 0; }
+  #llevar-final .llevar-nota { font-size: 11px; color: #86b58a; margin-top: 6px; overflow-wrap: anywhere; }
+  .llevar-inicio { font-size: 12px; color: #9cc8a0; margin: 6px 0 0; overflow-wrap: anywhere; }
   .cama .efecto { font-size: 9px; line-height: 1.25; color: #9cc8a0; max-width: 100%;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cama .tema { font-size: 10px; line-height: 1.1; }
@@ -1433,7 +1434,10 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
       if (g.carry && g.carry.word === w) {
         const de = document.createElement('span');
         de.className = 'llevada';
-        de.textContent = g.carry.from ? 'from the winter of ' + g.carry.from : 'carried over';
+        const nombreOrigen = g.carry.from ? nombreDeInvierno(g.carry.from) : '';
+        de.textContent = g.carry.from
+          ? (nombreOrigen ? 'from «' + nombreOrigen + '»' : 'from the winter of ' + g.carry.from)
+          : 'carried over';
         s.append(de);
       }
       { const tr = V.traits(w), est = bloomEstimate(w);
@@ -2089,7 +2093,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     lines.push('', ...e.lines, '',
       'you survived ' + e.days + ' nights · ' + keptLabel(e) + ' · ' +
       e.lost + ' lost · ' + e.grafts + (e.grafts === 1 ? ' graft' : ' grafts') + ' · diversity ' + e.diversity + '/4 · hoard value ' + e.value + (e.born ? ' (' + e.born + (e.born === 1 ? ' grafted word, counted as three)' : ' grafted words, counted as three)') : '') + (e.value < 14 || !e.closed ? ' · the hoard sings at 19' : ''),
-      'seed: ' + e.code + ' — WORDHOARD');
+      (nombreDeEsteInvierno() ? '«' + nombreDeEsteInvierno() + '» · seed: ' : 'seed: ') + e.code + ' — WORDHOARD');
     const text = lines.join('\n');
     // clipboard API first (needs permission inside an iframe), then the old-school
     // textarea trick; a failure says so instead of pretending it worked
@@ -2218,11 +2222,7 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     y += 40;
     // the name the player wrote lives on the shelf, not on the ending drawn here:
     // read it back so the card matches the line and the button
-    let nombreTarjeta = e.name || '';
-    try {
-      const fila = leerEstante().find(x => x.at === ultimoDeshielo);
-      if (fila && typeof fila.name === 'string' && fila.name.trim()) nombreTarjeta = fila.name.trim();
-    } catch (_) {}
+    const nombreTarjeta = nombreDeEsteInvierno();
     x.font = '22px ' + MONO; x.fillStyle = '#4f7a52';
     x.fillText('seed: ' + e.code, W / 2, y);
     if (nombreTarjeta) {
@@ -2419,6 +2419,16 @@ function borrarLlevar() {
 function etiquetaRepetir(nombre) {
   const n = typeof nombre === 'string' ? nombre.trim() : '';
   return n ? 'replay «' + n + '»' : 'replay this seed';
+}
+// the name this winter goes by: what the player wrote on the shelf, else the
+// one the thaw generated. The ending alone does not know about edits.
+function nombreDeEsteInvierno() {
+  const final = g && g.ending;
+  try {
+    const fila = leerEstante().find(x => x.at === ultimoDeshielo);
+    if (fila && typeof fila.name === 'string' && fila.name.trim()) return fila.name.trim();
+  } catch (_) {}
+  return (final && typeof final.name === 'string') ? final.name.trim() : '';
 }
 function nombreDeInvierno(code) {
   if (!code) return '';
@@ -2919,7 +2929,8 @@ function mostrarFinal() {
           });
           guardarLlevar(elegida, e.code);
           pintar();
-          $('llevar-nota').textContent = 'it goes first in the next pouch, marked from the winter of ' + e.code + '.';
+          const nombreCarga = nombreDeInvierno(e.code);
+          $('llevar-nota').textContent = 'it goes first in the next pouch, marked from ' + (nombreCarga ? '«' + nombreCarga + '»' : 'the winter of ' + e.code) + '.';
           caja.hidden = false;
         } else {
           caja.hidden = true;
