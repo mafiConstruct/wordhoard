@@ -1,1 +1,5 @@
 node_modules/
+
+# artefactos de build y capturas de QA: no van al repo (31 dic 2026)
+*.zip
+audit/
