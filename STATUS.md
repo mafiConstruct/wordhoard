@@ -9,8 +9,9 @@ declared final on 2026-11-24, but the game kept growing through December: the po
 thaws, the value rule (distinct words), cut, undo, and the thaw that reads the poem aloud. The build published on
 2026-12-30 serves from embed 22130400.
 
-**Work in progress:** `salto-3-poema` (two words per verse, value = distinct + 2·born + 2·closed verses). Its checks pass
-at 1152 and 375 px, and it waits for BIBLIOTECA to confirm the numbers before anything is published. It is not in `main`.
+**Where the work is:** the game keeps moving in `main`. Salto 3 (two words per verse, value = distinct + 2·born +
+2·closed verses) is already merged, and so are the salvos after it, up to salto 15 ("el libro de inviernos") and
+salto 14 ("el poema a mano"). What is published on itch is one build behind the tip of `main`.
 
 **QA, 2026-12-31:** `node test.js` → 312 checks, ALL OK. Played at 375 and 1280 px with no console errors and no
 horizontal scroll; planting spends an action and the poem strip updates. Findings and history live in the studio QA log
