@@ -1712,7 +1712,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     } else if (modo === 'plantar' && g.pouch.length && g.beds.some(b => !b) && !g.beds.some((b, idx) => !b && !camaCongelada(idx))) {
       msg = 'the open beds lie frozen from the frost — they thaw in a night or two. tend what grows, or end the night →';
     } else if (modo === 'plantar' && semillaElegida && g.pouch.includes(semillaElegida) && g.beds.some((b, idx) => !b && !camaCongelada(idx)) && !muyTarde(semillaElegida) && !(g.forecast > 0 && needsShelter.length)) {
-      msg = 'click a glowing bed to plant «' + semillaElegida + '» — or tend what is already growing.';
+      msg = g.beds.some(b => b)
+        ? 'tend what is already growing — or plant «' + semillaElegida + '» in a glowing bed.'
+        : 'click a glowing bed to plant «' + semillaElegida + '» — nothing is growing yet.';
     } else if (unwatered.length) {
       const canGrowInTime = unwatered.filter(p => bloomEstimate(p.word, p).lit <= V.DAYS - g.day + 1);
       if (!canGrowInTime.length) msg = 'the dry words cannot bloom before the thaw, even with water and light. Water keeps them alive; it will not add a bloom. Tend them or end the night →';
@@ -1732,7 +1734,9 @@ button.modo-auto { animation: cue-modo 1.5s ease-out; }
     } else if (modo === 'plantar' && semillaElegida && g.vigorous[semillaElegida] && g.pouch.includes(semillaElegida) && g.actions > 0 && g.beds.some(b => !b) && !muyTarde(semillaElegida)) {
       msg = '«' + semillaElegida + '» was born — click a glowing bed to plant it; a vigorous word starts strong.';
     } else if (modo === 'plantar' && semillaElegida && g.pouch.includes(semillaElegida) && g.beds.some(b => !b) && !muyTarde(semillaElegida)) {
-      msg = 'click a glowing bed to plant «' + semillaElegida + '» — or tend what is already growing.';
+      msg = g.beds.some(b => b)
+        ? 'tend what is already growing — or plant «' + semillaElegida + '» in a glowing bed.'
+        : 'click a glowing bed to plant «' + semillaElegida + '» — nothing is growing yet.';
     } else if (grown.length >= 2 && g.actions >= 2) {
       msg = 'all tended. two grown words can merge into a new one with graft (2) — or end the night →';
     } else {
